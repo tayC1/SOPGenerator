@@ -69,7 +69,7 @@ function buildSignInRequiredBlocks(codexBaseUrl) {
       type: 'section',
       text: {
         type: 'mrkdwn',
-        text: `Your Slack email isn't linked to a CODEX account yet. Sign in at <${codexBaseUrl}|${codexBaseUrl}> with your organization's Google account, then try \`/codex\` again.`,
+        text: `Your Slack email isn't linked to a CODEX account yet. Sign in at <${codexBaseUrl}|${codexBaseUrl}> using the same email as your Slack account, then try \`/codex\` again.`,
       },
     },
   ];

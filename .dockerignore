@@ -2,7 +2,6 @@
 .env
 .env.*
 extension-key.pem
-google-admin-token.json
 
 # Rebuilt inside the image or not needed at runtime
 node_modules

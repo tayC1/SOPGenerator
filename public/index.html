@@ -39,27 +39,13 @@
   <img src="/icons/codex-logo.svg" alt="CODEX" data-layer="Icon" class="Icon" style="width: 112px; height: 112px; left: 676px; top: 80px; position: absolute; border-radius: 24px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35)">
   <div data-layer="CODEX" class="Codex" style="left: 657px; top: 215px; position: absolute; color: white; font-size: 36px; font-family: Inter; font-weight: 400; word-wrap: break-word">CODEX</div>
   <div data-layer="Your Home for SOPs" class="YourHomeForSops" style="left: 0; width: 1440px; text-align: center; top: 259px; position: absolute; color: white; font-size: 36px; font-family: Inter; font-weight: 400; word-wrap: break-word">Your team's home for SOPs</div>
-  <a href="/auth/google" style="display: block; width: 221px; height: 80px; left: 480px; top: 703px; position: absolute; background: rgba(139, 156, 247, 0.20); box-shadow: 0px 4px 4px rgba(0, 0, 0, 0.25); border-radius: 5px; text-decoration: none">
+  <a href="/login" style="display: block; width: 221px; height: 80px; left: 480px; top: 703px; position: absolute; background: rgba(139, 156, 247, 0.20); box-shadow: 0px 4px 4px rgba(0, 0, 0, 0.25); border-radius: 5px; text-decoration: none">
     <div data-layer="Sign in" class="SignIn" style="left: 72px; top: 26px; position: absolute; color: white; font-size: 24px; font-family: Inter; font-weight: 400; word-wrap: break-word">Sign in </div>
   </a>
   <a href="/dashboard.html" style="display: block; width: 221px; height: 80px; left: 739px; top: 703px; position: absolute; background: rgba(74, 95, 193, 0.20); box-shadow: 0px 4px 4px rgba(0, 0, 0, 0.25); border-radius: 5px; text-decoration: none">
     <div data-layer="View SOPs" class="ViewSops" style="left: 49px; top: 26px; position: absolute; color: white; font-size: 24px; font-family: Inter; font-weight: 400; word-wrap: break-word">View SOPs</div>
   </a>
-  <div id="authError" style="display: none; left: 480px; top: 793px; width: 480px; position: absolute; color: #ff8080; font-size: 15px; font-family: Inter; font-weight: 400;"></div>
   <script>
-    const params = new URLSearchParams(location.search);
-    const error = params.get('error');
-    if (error) {
-      const el = document.getElementById('authError');
-      el.textContent = error === 'workspace_required'
-        ? 'Sign-in failed: please use your organization\'s Google Workspace account.'
-        : error === 'account_deactivated'
-        ? 'This account has been deactivated. Contact an admin if you believe this is a mistake.'
-        : 'Sign-in failed: something went wrong. Please try again.';
-      el.style.display = 'block';
-      console.error('[auth] sign-in error from redirect:', error);
-    }
-
     function fitPage() {
       const page = document.querySelector('.LoginHomePage');
       const scale = Math.min(1, window.innerWidth / 1440);

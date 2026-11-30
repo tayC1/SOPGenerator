@@ -9,7 +9,7 @@ Whoever runs this CLI has full access.
 
 Kept as its own package (separate from the root `package.json`) so
 installing it doesn't drag in the web server's dependencies (express,
-passport, googleapis, mupdf, etc).
+passport, mupdf, etc).
 
 ## Commands
 
@@ -31,7 +31,6 @@ not just the server) with:
 
 ```
 DATABASE_URL=postgres://...
-WORKSPACE_DOMAIN=example.com   # needed by `codex add-user`
 ```
 
 ## Installing

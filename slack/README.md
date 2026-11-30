@@ -44,7 +44,7 @@ do.
 | `CODEX_BASE_URL` | Public base URL of this deployment (e.g. `https://codex.example.com`), used to build deep links and the sign-in prompt. Falls back to the existing `BASE_URL` env var if unset. |
 
 Set these in Railway's environment variables for this service — same as the
-existing `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`/etc. Never commit them.
+existing `SESSION_SECRET`/`DATABASE_URL`/etc. Never commit them.
 
 ## Installing the Slack app
 

@@ -1,4 +1,5 @@
 const db = require('../db');
+const { withoutSecrets } = require('../auth');
 
 // Resolves req.user from either the Passport-managed cookie session or an
 // extension Bearer token - the one place both auth paths converge, used by
@@ -13,7 +14,7 @@ async function resolveUser(req) {
     if (authHeader && authHeader.startsWith('Bearer ')) {
       try {
         const result = await db.query('SELECT * FROM users WHERE extension_token = $1', [authHeader.slice(7)]);
-        if (result.rows.length > 0) user = result.rows[0];
+        if (result.rows.length > 0) user = withoutSecrets(result.rows[0]);
       } catch (err) {
         console.error('[auth] bearer token lookup failed:', err.message);
       }
@@ -21,7 +22,7 @@ async function resolveUser(req) {
   }
 
   // A deactivated user's existing cookie session or extension token must
-  // stop working the moment is_active flips - not just at their next OAuth
+  // stop working the moment is_active flips - not just at their next sign-in
   // attempt - or removal is cosmetic. Gating here (rather than only at
   // login) covers both auth paths in one place.
   if (user && !user.is_active) return null;

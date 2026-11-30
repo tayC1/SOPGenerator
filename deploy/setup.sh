@@ -9,7 +9,9 @@
 #   ./setup.sh                   first run: asks a few questions, writes .env, starts
 #                                CODEX + its Postgres. Later runs: update to the newest
 #                                image and restart. Config and data are kept.
-#   ./setup.sh admin EMAIL       make an account super_admin (sign in once first)
+#   ./setup.sh link EMAIL        print a one-time set-password link (password resets,
+#                                adding people, accounts from before passwords existed)
+#   ./setup.sh admin EMAIL       make an existing account super_admin
 #   ./setup.sh logs              follow the app logs
 #   ./setup.sh stop              stop everything (data is kept)
 #   ./setup.sh reset             DELETE all data and config, start over
@@ -68,16 +70,15 @@ write_env() {
   info "Press Enter to accept the [default]. You can edit .env later and re-run ./setup.sh."
   echo
 
-  local ip port base_url domain client_id client_secret node_env
+  local ip port base_url signup node_env
   ip="$(hostname -I 2>/dev/null | awk '{print $1}' || true)"
   ask port     "Port to serve CODEX on" "${CODEX_PORT:-3000}"
   ask base_url "URL you'll open CODEX at (use your https:// tunnel URL if you have one)" "${BASE_URL:-http://${ip:-localhost}:$port}"
-  ask domain   "Google Workspace domain allowed to sign in" "${WORKSPACE_DOMAIN:-example.com}"
   echo
-  info "Google OAuth is only needed to sign in. Leave these blank to just browse the public pages."
-  info "Redirect URI to register in Google Cloud: ${base_url%/}/auth/google/callback"
-  ask client_id     "Google OAuth client ID" "${GOOGLE_CLIENT_ID:-}"
-  ask client_secret "Google OAuth client secret" "${GOOGLE_CLIENT_SECRET:-}"
+  info "The first account created becomes the admin. After that, people join via invite"
+  info "links (Settings > Team Members), unless you open sign-up to anyone."
+  ask signup "Let anyone with the URL create an account? (y/n)" "${ALLOW_SIGNUP:-n}"
+  case "$signup" in [yY]*|true) signup=true ;; *) signup=false ;; esac
 
   # Production session cookies are HTTPS-only, so over plain http you'd never
   # stay signed in.
@@ -94,9 +95,9 @@ CODEX_IMAGE=ghcr.io/tayc1/codex:latest
 
 # --- App ---
 BASE_URL=${base_url%/}
-WORKSPACE_DOMAIN=$domain
-GOOGLE_CLIENT_ID=${client_id:-not-configured}
-GOOGLE_CLIENT_SECRET=${client_secret:-not-configured}
+# true = anyone who can reach the site can create an account.
+# false = invite links only (the first account on a fresh install is always allowed).
+ALLOW_SIGNUP=$signup
 # production = HTTPS-only session cookies. Set automatically from BASE_URL.
 NODE_ENV=$node_env
 SESSION_SECRET=$(random_hex)
@@ -155,14 +156,19 @@ up() {
     cat <<EOF
 
   Next steps:
-  - Sign in: register ${base_url}/auth/google/callback as a redirect URI on your
-    Google OAuth client, put the ID and secret in .env, then run ./setup.sh again.
-    Google only allows https:// URLs (or http://localhost) here, so for other
-    machines put CODEX behind a Cloudflare Tunnel or reverse proxy first.
-  - Make yourself an admin after your first sign-in: ./setup.sh admin you@yourdomain.com
+  - Open ${base_url}/login and create your account. The first one becomes the admin.
+  - Add people from Settings > Team Members (gives you a link to send them),
+    or: ./setup.sh link them@example.com
+  - Forgot a password? ./setup.sh link you@example.com prints a reset link.
   - Update later: ./setup.sh
 EOF
   fi
+}
+
+password_link() {
+  local email="${1:-}"
+  [[ -n "$email" ]] || die "Usage: ./setup.sh link someone@example.com"
+  compose exec -T app node scripts/password-link.js "$email"
 }
 
 make_admin() {
@@ -173,7 +179,7 @@ make_admin() {
   out="$(printf "UPDATE users SET role = 'super_admin' WHERE lower(email) = lower(:'email');\n" \
     | compose exec -T db psql -U codex -d codex -v ON_ERROR_STOP=1 -v email="$email")"
   if [[ "$out" == "UPDATE 0" ]]; then
-    die "No account for $email yet. Sign in with it once, then re-run this."
+    die "No account for $email yet. Create it first (./setup.sh link $email), then re-run this."
   fi
   echo "$email is now a super_admin."
 }
@@ -190,10 +196,11 @@ reset_all() {
 
 case "${1:-up}" in
   up|install|update) up ;;
+  link)              password_link "${2:-}" ;;
   admin)             make_admin "${2:-}" ;;
   logs)              compose logs -f app ;;
   stop)              compose down ;;
   reset)             reset_all ;;
-  -h|--help|help)    sed -n '2,19p' "$0" ;;
+  -h|--help|help)    sed -n '2,21p' "$0" ;;
   *)                 die "Unknown command '$1'. Try: ./setup.sh help" ;;
 esac

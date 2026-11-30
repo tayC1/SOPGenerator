@@ -8,7 +8,7 @@
 //
 // Lives in its own package (cli/) so installing it - via `brew install`,
 // `npm install -g`, or local `npm link` - doesn't drag in the full web
-// server's dependencies (express, passport, googleapis, mupdf, etc). See
+// server's dependencies (express, passport, mupdf, etc). See
 // cli/README.md for install methods.
 //
 // Usage:
@@ -26,7 +26,6 @@ const { stdin: input, stdout: output } = require('process');
 const db = require('../lib/db');
 const pkg = require('../package.json');
 
-const WORKSPACE_DOMAIN = process.env.WORKSPACE_DOMAIN;
 const ROLES = ['member', 'department_admin', 'super_admin'];
 
 async function withUser(email, fn) {
@@ -49,11 +48,6 @@ async function promptRequired(rl, question) {
 }
 
 async function addUser() {
-  if (!WORKSPACE_DOMAIN) {
-    console.error('Set WORKSPACE_DOMAIN (e.g. in ~/.codex.env) to the Google Workspace domain new users must belong to.');
-    process.exitCode = 1;
-    return;
-  }
   const rl = readline.createInterface({ input, output });
   try {
     const departments = (await db.query('SELECT name FROM departments ORDER BY name')).rows.map((r) => r.name);
@@ -63,8 +57,8 @@ async function addUser() {
     let email;
     for (;;) {
       email = (await promptRequired(rl, 'Email: ')).toLowerCase();
-      if (email.endsWith(`@${WORKSPACE_DOMAIN}`)) break;
-      console.log(`Email must be an @${WORKSPACE_DOMAIN} address.`);
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) break;
+      console.log('That doesn\'t look like an email address.');
     }
 
     console.log('\nDepartments:');
@@ -105,6 +99,8 @@ async function addUser() {
       );
       await client.query('COMMIT');
       console.log(`\nAdded ${name} <${email}> to ${department}.`);
+      console.log('They can\'t sign in until they set a password. From the server, run:');
+      console.log(`  node scripts/password-link.js ${email}   (or ./setup.sh link ${email} on Docker)`);
     } catch (err) {
       await client.query('ROLLBACK');
       throw err;

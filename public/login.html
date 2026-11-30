@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in — CODEX</title>
+<link rel="icon" type="image/png" href="/icons/CODEX Favicon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CODEX">
+<meta name="theme-color" content="#1c1d22">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Same tokens and form styles as settings.html, so this reads as part of the app. */
+  :root {
+    --bg: #1c1d22;
+    --border: rgba(255, 255, 255, 0.12);
+    --text-dim: rgba(255, 255, 255, 0.55);
+    --text-faint: rgba(255, 255, 255, 0.35);
+    --accent: #4a5fc1;
+    --tag: #8b9cf7;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); min-height: 100vh; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    padding: 14vh 24px 48px;
+  }
+  button, input { font-family: inherit; }
+
+  main { width: 100%; max-width: 360px; }
+
+  .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 40px; text-decoration: none; color: #fff; }
+  .brand img { width: 36px; height: 36px; border-radius: 8px; }
+  .brand span { font-size: 15px; font-weight: 600; letter-spacing: 0.08em; }
+
+  h1 { font-size: 22px; font-weight: 600; margin-bottom: 28px; }
+  .lede { font-size: 14px; color: var(--text-dim); line-height: 1.5; margin: -20px 0 28px; }
+
+  .field { margin-bottom: 16px; }
+  .field label {
+    display: block;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--text-faint);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-bottom: 6px;
+  }
+  .field input {
+    width: 100%;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border);
+    color: #fff;
+    border-radius: 6px;
+    padding: 10px 11px;
+    font-size: 14px;
+  }
+  .field input:focus { outline: 1.5px solid var(--accent); }
+  .field input[readonly] { color: var(--text-dim); background: transparent; }
+  .hint { font-size: 12px; color: var(--text-faint); margin-top: 6px; }
+
+  .submit {
+    width: 100%;
+    margin-top: 8px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 11px 22px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .submit:hover { opacity: 0.88; }
+  .submit:disabled { opacity: 0.5; cursor: default; }
+
+  .error { font-size: 13px; color: #e08080; line-height: 1.45; margin-top: 14px; min-height: 1em; }
+
+  .alt {
+    margin-top: 28px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    font-size: 13px;
+    color: var(--text-dim);
+    line-height: 1.5;
+  }
+  .alt a, .alt button {
+    color: var(--tag);
+    background: none;
+    border: none;
+    font: inherit;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .alt a:hover, .alt button:hover { text-decoration: underline; }
+
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <a class="brand" href="/"><img src="/icons/codex-logo.svg" alt=""><span>CODEX</span></a>
+
+  <h1 id="title">Sign in</h1>
+  <p class="lede" id="lede" hidden></p>
+
+  <form id="form" novalidate>
+    <div class="field" id="nameField" hidden>
+      <label for="name">Name</label>
+      <input id="name" name="name" autocomplete="name">
+    </div>
+    <div class="field" id="emailField">
+      <label for="email">Email</label>
+      <input id="email" name="email" type="email" autocomplete="username" autocapitalize="off" spellcheck="false">
+    </div>
+    <div class="field">
+      <label for="password">Password</label>
+      <input id="password" name="password" type="password" autocomplete="current-password">
+      <p class="hint" id="passwordHint" hidden>At least 8 characters.</p>
+    </div>
+    <button class="submit" id="submit" type="submit">Sign in</button>
+    <p class="error" id="error" role="alert"></p>
+  </form>
+
+  <div class="alt" id="alt"></div>
+</main>
+
+<script>
+  const $ = (id) => document.getElementById(id);
+  const params = new URLSearchParams(location.search);
+  const setupToken = params.get('setup');
+
+  let mode = 'signin';     // 'signin' | 'register' | 'setup'
+  let options = { signup: false, firstUser: false };
+
+  function render() {
+    const register = mode === 'register';
+    const setup = mode === 'setup';
+
+    $('title').textContent = setup ? 'Set your password' : register ? 'Create your account' : 'Sign in';
+    $('submit').textContent = setup ? 'Set password and sign in' : register ? 'Create account' : 'Sign in';
+    $('nameField').hidden = !(register || (setup && $('nameField').dataset.needed === 'true'));
+    $('passwordHint').hidden = mode === 'signin';
+    $('password').autocomplete = mode === 'signin' ? 'current-password' : 'new-password';
+    $('email').readOnly = setup;
+
+    const lede = $('lede');
+    lede.hidden = true;
+    if (register && options.firstUser) {
+      lede.textContent = 'This is a new install. The first account you create becomes the admin.';
+      lede.hidden = false;
+    }
+
+    const alt = $('alt');
+    if (setup) {
+      alt.innerHTML = 'Already have a password? <a href="/login">Sign in</a>';
+    } else if (register) {
+      alt.innerHTML = options.firstUser ? '' : 'Already have an account? <button type="button" data-mode="signin">Sign in</button>';
+    } else if (options.signup) {
+      alt.innerHTML = 'New here? <button type="button" data-mode="register">Create an account</button>';
+    } else {
+      alt.textContent = "Don't have a password yet, or forgot it? Ask an admin for a set-password link.";
+    }
+    alt.hidden = !alt.innerHTML;
+    $('error').textContent = '';
+  }
+
+  $('alt').addEventListener('click', (e) => {
+    const next = e.target.dataset?.mode;
+    if (!next) return;
+    mode = next;
+    render();
+    (mode === 'register' ? $('name') : $('email')).focus();
+  });
+
+  $('form').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const body = { email: $('email').value, password: $('password').value, name: $('name').value };
+    let url = '/auth/login';
+    if (mode === 'register') url = '/auth/register';
+    if (mode === 'setup') { url = '/auth/setup'; body.token = setupToken; }
+
+    $('submit').disabled = true;
+    $('error').textContent = '';
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        $('error').textContent = res.status === 429
+          ? 'Too many attempts. Wait a few minutes and try again.'
+          : data.error || 'Something went wrong. Please try again.';
+        return;
+      }
+      location.href = data.redirect || '/dashboard';
+    } catch {
+      $('error').textContent = "Couldn't reach the server. Check your connection and try again.";
+    } finally {
+      $('submit').disabled = false;
+    }
+  });
+
+  (async () => {
+    if (setupToken) {
+      mode = 'setup';
+      try {
+        const res = await fetch('/auth/setup?token=' + encodeURIComponent(setupToken));
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error);
+        $('email').value = data.email;
+        $('nameField').dataset.needed = String(data.needsName);
+        render();
+        (data.needsName ? $('name') : $('password')).focus();
+      } catch (err) {
+        render();
+        $('form').hidden = true;
+        $('error').textContent = '';
+        $('lede').textContent = err.message || 'This link is invalid or has expired. Ask an admin for a new one.';
+        $('lede').hidden = false;
+      }
+      return;
+    }
+
+    try {
+      options = await (await fetch('/auth/options')).json();
+    } catch { /* fall back to plain sign-in */ }
+    if (options.firstUser) mode = 'register';
+    render();
+    (mode === 'register' ? $('name') : $('email')).focus();
+  })();
+</script>
+</body>
+</html>

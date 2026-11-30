@@ -10,6 +10,8 @@ const fs = require('fs');
 const db = require('./db');
 const { pool } = db;
 const passport = require('./auth');
+const { withoutSecrets, generateToken, createSetupLink, endOtherSessions } = passport;
+const { validatePassword, hashPassword, verifyPassword, burnTime, hashSetupToken } = require('./lib/passwords');
 const sopsRouter = require('./routes/sops');
 const { resolveUser, requireAuth, requireAdmin, isAdminRole, departmentsForUser, isScopedOverDepartments } = require('./middleware/auth');
 const { verifySlackSignature } = require('./slack/verify');
@@ -78,7 +80,9 @@ app.use(cors({
   credentials: true,
 }));
 
-const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false });
+// Counts only failed attempts (4xx/5xx), so people signing in normally never
+// use up the budget, but password guessing gets cut off after 20 misses.
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 20, standardHeaders: true, legacyHeaders: false, skipSuccessfulRequests: true });
 const extensionTokenLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, standardHeaders: true, legacyHeaders: false });
 // Every SOP/document view, plus every dashboard/team-page load, hits this
 // path - an employee reading through a stack of documentation in one
@@ -89,13 +93,11 @@ const extensionTokenLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 10, sta
 // a per-request one, since GET/reads here have no real abuse surface
 // (auth/ownership checks already gate what's returned).
 const apiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, max: 1000, standardHeaders: true, legacyHeaders: false });
-// Scoped to /auth/google (covers /auth/google and /auth/google/callback
-// via prefix match) rather than the whole /auth path - /auth/me is a
-// lightweight session check that nearly every page calls on load, and
-// sharing this budget with it meant normal browsing could exhaust it and
-// then block real sign-in attempts too, looking exactly like a broken
-// login. /auth/extension-token already has its own dedicated limiter.
-app.use('/auth/google', authLimiter);
+// Only the credential-checking routes, not the whole /auth path: /auth/me
+// is a lightweight session check that nearly every page calls on load, and
+// sharing a budget with it would let normal browsing lock out real sign-ins.
+// /auth/extension-token already has its own dedicated limiter.
+app.use(['/auth/login', '/auth/register', '/auth/setup', '/auth/password'], authLimiter);
 app.use('/sops', apiLimiter);
 app.use('/link-favicon', apiLimiter);
 // Signature verification already gates these two, but a modest per-minute
@@ -144,35 +146,219 @@ app.use(session({
 app.use(passport.initialize());
 app.use(passport.session());
 
-// Auth routes
-app.get('/auth/google', (req, res, next) => {
-  console.log('[auth] starting Google OAuth flow');
-  passport.authenticate('google', {
-    scope: ['profile', 'email'],
-    hd: passport.WORKSPACE_DOMAIN, // hints Google's account chooser; not itself a security boundary
-  })(req, res, next);
+// Auth routes: email + password.
+//
+// An account gets its password in one of three ways:
+//   1. It's the very first account on a fresh install. Anyone can register
+//      it, and it becomes super_admin, so a new server is usable right away.
+//   2. Open sign-up, only when ALLOW_SIGNUP=true.
+//   3. A one-time set-password link: invites from Settings, or
+//      `node scripts/password-link.js <email>` for resets and for accounts
+//      created back when sign-in was Google-only.
+const ALLOW_SIGNUP = process.env.ALLOW_SIGNUP === 'true';
+const normalizeEmail = (email) => String(email || '').trim().toLowerCase();
+const looksLikeEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+const BAD_CREDENTIALS = 'Email or password is incorrect.';
+const DEACTIVATED = 'This account has been deactivated. Contact an admin if you believe this is a mistake.';
+
+// Where links we hand out should point. BASE_URL wins, because behind a
+// tunnel/proxy the Host header isn't always the public name.
+function publicBaseUrl(req) {
+  return process.env.BASE_URL || `${req.protocol}://${req.get('host')}`;
+}
+
+function splitName(name) {
+  const [first, ...rest] = name.split(/\s+/);
+  return { first: first || null, last: rest.join(' ') || null };
+}
+
+function logInAndRespond(req, res, user) {
+  // req.logIn regenerates the session id (passport >= 0.6), which prevents
+  // session fixation.
+  req.logIn(user, (err) => {
+    if (err) {
+      console.error('[auth] session login error:', err);
+      return res.status(500).json({ error: 'Could not start a session. Please try again.' });
+    }
+    console.log(`[auth] session established for ${user.email}`);
+    res.json({ ok: true, redirect: '/dashboard' });
+  });
+}
+
+// Tells the login page which options to show.
+app.get('/auth/options', async (req, res) => {
+  try {
+    const { rows } = await db.query('SELECT EXISTS (SELECT 1 FROM users) AS has_users');
+    const firstUser = !rows[0].has_users;
+    res.json({ signup: ALLOW_SIGNUP || firstUser, firstUser });
+  } catch (err) {
+    console.error('[auth] /auth/options failed:', err.message);
+    res.status(500).json({ error: 'Something went wrong.' });
+  }
 });
 
-app.get('/auth/google/callback', (req, res, next) => {
-  passport.authenticate('google', (err, user, info) => {
-    if (err) {
-      console.error('[auth] callback error:', err);
-      return res.redirect('/?error=server_error');
+app.post('/auth/login', async (req, res) => {
+  const email = normalizeEmail(req.body.email);
+  const { password } = req.body;
+  try {
+    const { rows } = await db.query('SELECT * FROM users WHERE email = $1', [email]);
+    const user = rows[0];
+    // Unknown email, no password set yet, and wrong password all get the
+    // same message and roughly the same response time, so the form can't be
+    // used to find out which emails have accounts.
+    if (!user || !user.password_hash) {
+      await burnTime(password);
+      console.warn(`[auth] failed sign-in for ${email || '(blank)'}: no account or no password set`);
+      return res.status(401).json({ error: BAD_CREDENTIALS });
     }
-    if (!user) {
-      console.warn('[auth] callback rejected sign-in:', info?.message);
-      const errorCode = info?.message === 'This account has been deactivated.' ? 'account_deactivated' : 'workspace_required';
-      return res.redirect(`/?error=${errorCode}`);
+    if (!(await verifyPassword(password, user.password_hash))) {
+      console.warn(`[auth] failed sign-in for ${email}: wrong password`);
+      return res.status(401).json({ error: BAD_CREDENTIALS });
     }
-    req.logIn(user, (loginErr) => {
-      if (loginErr) {
-        console.error('[auth] session login error:', loginErr);
-        return res.redirect('/?error=server_error');
-      }
-      console.log(`[auth] session established for ${user.email}`);
-      res.redirect('/dashboard');
-    });
-  })(req, res, next);
+    if (!user.is_active) {
+      console.warn(`[auth] rejected sign-in from deactivated account ${email}`);
+      return res.status(403).json({ error: DEACTIVATED });
+    }
+    logInAndRespond(req, res, withoutSecrets(user));
+  } catch (err) {
+    console.error('[auth] /auth/login failed:', err);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
+  }
+});
+
+app.post('/auth/register', async (req, res) => {
+  const name = String(req.body.name || '').trim();
+  const email = normalizeEmail(req.body.email);
+  const { password } = req.body;
+  if (!name) return res.status(400).json({ error: 'Name is required.' });
+  if (!looksLikeEmail(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
+  const passwordError = validatePassword(password);
+  if (passwordError) return res.status(400).json({ error: passwordError });
+
+  // Hash before taking the table lock below, since hashing is the slow part.
+  const passwordHash = await hashPassword(password);
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    // Serializes sign-ups so two people racing on a fresh install can't
+    // both become the "first" (admin) account.
+    await client.query('LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE');
+    const { rows: [{ has_users: hasUsers }] } = await client.query('SELECT EXISTS (SELECT 1 FROM users) AS has_users');
+
+    if (hasUsers && !ALLOW_SIGNUP) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ error: 'Sign-up is closed. Ask an admin to invite you.' });
+    }
+    const existing = await client.query('SELECT 1 FROM users WHERE email = $1', [email]);
+    if (existing.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ error: 'An account with that email already exists. Sign in instead, or ask an admin for a set-password link.' });
+    }
+
+    const role = hasUsers ? 'member' : 'super_admin';
+    const { first, last } = splitName(name);
+    const { rows } = await client.query(
+      `INSERT INTO users (email, name, first_name, last_name, password_hash, role, extension_token)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING *`,
+      [email, name, first, last, passwordHash, role, generateToken()]
+    );
+    await client.query('COMMIT');
+    console.log(`[auth] registered ${email} as ${role}${hasUsers ? '' : ' (first account on this install)'}`);
+    logInAndRespond(req, res, withoutSecrets(rows[0]));
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('[auth] /auth/register failed:', err);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
+  } finally {
+    client.release();
+  }
+});
+
+async function findBySetupToken(token) {
+  if (!token) return null;
+  const { rows } = await db.query(
+    'SELECT * FROM users WHERE setup_token_hash = $1 AND setup_token_expires_at > now()',
+    [hashSetupToken(token)]
+  );
+  return rows[0] || null;
+}
+
+const BAD_SETUP_LINK = 'This link is invalid or has expired. Ask an admin for a new one.';
+
+// Lets the login page show who a set-password link is for.
+app.get('/auth/setup', async (req, res) => {
+  try {
+    const user = await findBySetupToken(req.query.token);
+    if (!user) return res.status(404).json({ error: BAD_SETUP_LINK });
+    res.json({ email: user.email, name: user.name, needsName: !user.name });
+  } catch (err) {
+    console.error('[auth] GET /auth/setup failed:', err.message);
+    res.status(500).json({ error: 'Something went wrong.' });
+  }
+});
+
+app.post('/auth/setup', async (req, res) => {
+  const { token, password } = req.body;
+  const name = String(req.body.name || '').trim();
+  try {
+    const user = await findBySetupToken(token);
+    if (!user) return res.status(404).json({ error: BAD_SETUP_LINK });
+    if (!user.name && !name) return res.status(400).json({ error: 'Name is required.' });
+    const passwordError = validatePassword(password);
+    if (passwordError) return res.status(400).json({ error: passwordError });
+
+    const { first, last } = splitName(name || user.name);
+    // Matching on the token hash again makes the link single-use even if
+    // it's submitted twice at once: only one UPDATE can still match.
+    const { rows } = await db.query(
+      `UPDATE users SET
+         password_hash = $1,
+         name = COALESCE(NULLIF($2, ''), name),
+         first_name = COALESCE(first_name, $3),
+         last_name = COALESCE(last_name, $4),
+         extension_token = COALESCE(extension_token, $5),
+         setup_token_hash = NULL,
+         setup_token_expires_at = NULL
+       WHERE id = $6 AND setup_token_hash = $7
+       RETURNING *`,
+      [await hashPassword(password), name, first, last, generateToken(), user.id, user.setup_token_hash]
+    );
+    if (rows.length === 0) return res.status(404).json({ error: BAD_SETUP_LINK });
+    const updated = rows[0];
+
+    // A reset should kick out anyone still signed in with the old password.
+    await endOtherSessions(updated.id);
+    console.log(`[auth] password set via link for ${updated.email}`);
+    if (!updated.is_active) return res.status(403).json({ error: DEACTIVATED });
+    logInAndRespond(req, res, withoutSecrets(updated));
+  } catch (err) {
+    console.error('[auth] POST /auth/setup failed:', err);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
+  }
+});
+
+// Change your own password from Settings. Cookie sessions only: an
+// extension Bearer token shouldn't be able to change the account password.
+app.post('/auth/password', requireAuth, async (req, res) => {
+  if (!req.session?.passport?.user) return res.status(401).json({ error: 'Sign in on the website to change your password.' });
+  const { current_password: currentPassword, new_password: newPassword } = req.body;
+  try {
+    const { rows } = await db.query('SELECT password_hash FROM users WHERE id = $1', [req.user.id]);
+    if (!(await verifyPassword(currentPassword, rows[0]?.password_hash))) {
+      return res.status(403).json({ error: 'Current password is incorrect.' });
+    }
+    const passwordError = validatePassword(newPassword);
+    if (passwordError) return res.status(400).json({ error: passwordError });
+
+    await db.query('UPDATE users SET password_hash = $1 WHERE id = $2', [await hashPassword(newPassword), req.user.id]);
+    await endOtherSessions(req.user.id, req.sessionID);
+    console.log(`[auth] password changed for ${req.user.email}`);
+    res.json({ ok: true });
+  } catch (err) {
+    console.error('[auth] /auth/password failed:', err);
+    res.status(500).json({ error: 'Something went wrong. Please try again.' });
+  }
 });
 
 app.get('/auth/logout', (req, res) => {
@@ -205,7 +391,7 @@ app.post('/auth/extension-token', extensionTokenLimiter, async (req, res) => {
     if (req.user.extension_token) {
       return res.json({ token: req.user.extension_token });
     }
-    const token = require('crypto').randomBytes(16).toString('hex');
+    const token = generateToken();
     await db.query('UPDATE users SET extension_token = $1 WHERE id = $2', [token, req.user.id]);
     console.log(`[auth] issued new extension token for ${req.user.email}`);
     res.json({ token });
@@ -238,6 +424,13 @@ app.get('/', (req, res) => {
   // all point here) skip the marketing landing page and go straight into the app.
   if (req.user) return res.redirect('/dashboard');
   res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+app.get('/login', (req, res) => {
+  // Already signed in: skip the form, unless they're following a
+  // set-password link (which might be for a different account).
+  if (req.user && !req.query.setup) return res.redirect('/dashboard');
+  res.sendFile(path.join(__dirname, 'public', 'login.html'));
 });
 
 app.get('/dashboard', (req, res) => {
@@ -550,28 +743,26 @@ app.patch('/users/me', requireAuth, async (req, res) => {
 });
 
 app.post('/users/invite', requireAuth, async (req, res) => {
-  const email = (req.body.email || '').trim().toLowerCase();
-  if (!email) return res.status(400).json({ error: 'Email is required' });
-  if (!email.endsWith(`@${passport.WORKSPACE_DOMAIN}`)) {
-    return res.status(400).json({ error: `Invites are limited to @${passport.WORKSPACE_DOMAIN} addresses` });
-  }
+  const email = normalizeEmail(req.body.email);
+  if (!looksLikeEmail(email)) return res.status(400).json({ error: 'Enter a valid email address.' });
 
   const client = await pool.connect();
+  let invitedId;
+  let alreadyHasPassword = false;
   try {
     await client.query('BEGIN');
 
-    // name stays NULL until they actually sign in - auth.js's claim step
-    // fills it in via COALESCE(name, realGoogleName), which would never
-    // fire if a placeholder name were written here now.
-    let invited = await client.query('SELECT id FROM users WHERE email = $1', [email]);
+    // name stays NULL until they open their link - the set-password form
+    // asks for it then.
+    let invited = await client.query('SELECT id, password_hash FROM users WHERE email = $1', [email]);
     if (invited.rows.length === 0) {
-      invited = await client.query('INSERT INTO users (email) VALUES ($1) RETURNING id', [email]);
+      invited = await client.query('INSERT INTO users (email) VALUES ($1) RETURNING id, password_hash', [email]);
     }
-    const invitedId = invited.rows[0].id;
+    invitedId = invited.rows[0].id;
+    alreadyHasPassword = Boolean(invited.rows[0].password_hash);
 
     // Pre-assign the inviter's own teams so the invitee shows up as a
-    // teammate right away - they inherit real access once they sign in
-    // with Google, which claims this row via the email match in auth.js.
+    // teammate right away.
     const inviterDepartments = await client.query('SELECT department_name FROM user_departments WHERE user_id = $1', [req.user.id]);
     for (const row of inviterDepartments.rows) {
       await client.query(
@@ -581,13 +772,25 @@ app.post('/users/invite', requireAuth, async (req, res) => {
     }
 
     await client.query('COMMIT');
-    res.json({ invited: true, email });
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('[users] failed to invite user:', err.message);
-    res.status(500).json({ error: err.message });
+    return res.status(500).json({ error: err.message });
   } finally {
     client.release();
+  }
+
+  // No email sending here: the inviter gets a one-time set-password link to
+  // pass along. Never for an account that already has a password, or any
+  // member could take over someone else's account by "inviting" them.
+  if (alreadyHasPassword) return res.json({ invited: true, email, existing: true });
+  try {
+    const link = await createSetupLink(invitedId, publicBaseUrl(req));
+    console.log(`[users] ${req.user.email} invited ${email}`);
+    res.json({ invited: true, email, link });
+  } catch (err) {
+    console.error('[users] failed to create invite link:', err.message);
+    res.status(500).json({ error: err.message });
   }
 });
 

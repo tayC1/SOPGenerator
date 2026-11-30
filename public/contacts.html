@@ -425,7 +425,7 @@
       } catch {
         document.getElementById('userName').textContent = 'Sign In';
         document.getElementById('userAvatar').textContent = '?';
-        footer.href = '/auth/google';
+        footer.href = '/login';
         return false;
       }
     }
@@ -555,7 +555,7 @@
         main.innerHTML = `
           <div class="denied">
             <p>You need to be signed in to view the company directory.</p>
-            <p style="margin-top: 8px;"><a href="/auth/google">Sign in</a></p>
+            <p style="margin-top: 8px;"><a href="/login">Sign in</a></p>
           </div>
         `;
         return;

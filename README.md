@@ -3,7 +3,8 @@
 > **Heads-up: CODEX has been rebranded (Nov 2026).** `main` is now a neutral, standalone version of the project: new graphite/indigo palette, new logo, and no organization-specific names, domains, or defaults anywhere in the code.
 >
 > - **Want the original look?** The [`legacy`](https://github.com/tayC1/SOPGenerator/tree/legacy) branch is frozen at the last pre-rebrand commit (`31f7d1c`) with the original UI, colors, and icons. It won't get new work.
-> - **Deploying `main`?** `WORKSPACE_DOMAIN` is now a **required** env var (the server won't start without it), and the extension, Safari app, and Slack manifest point at the placeholder `codex.example.com` until you swap in your real domain. See [Configuration](#configuration).
+> - **Sign-in is now email + password** (Google sign-in was removed in Nov 2026). Accounts from the Google era keep their data but need a one-time set-password link. See [Accounts and sign-in](#accounts-and-sign-in).
+> - **Deploying `main`?** The extension, Safari app, and Slack manifest point at the placeholder `codex.example.com` until you swap in your real domain. See [Configuration](#configuration).
 > - **Just want to try it?** There's a Docker setup for a self-hosted demo. See [Run a local demo with Docker](#run-a-local-demo-with-docker).
 
 A full-featured Knowledge Base/SOP builder. CODEX has two halves that work together:
@@ -11,7 +12,7 @@ A full-featured Knowledge Base/SOP builder. CODEX has two halves that work toget
 - **A Chrome Extension** that records clicks and screenshots as you work, then lets you turn that recording into a polished, editable SOP.
 - **A web app** (hosted on Railway) where signed-in teammates browse the knowledge base, view SOPs by team, manage their profile, and — for admins — assign departments and edit team pages.
 
-Signing in (via Google, restricted to a single Google Workspace domain) links the two together: SOPs you record and publish from the extension show up on the website under your account and your team's page, and vice versa.
+Signing in (email + password) links the two together: SOPs you record and publish from the extension show up on the website under your account and your team's page, and vice versa.
 
 ## Features
 
@@ -24,7 +25,7 @@ Signing in (via Google, restricted to a single Google Workspace domain) links th
 - ✅ Publish straight to the knowledge base, or export as a standalone Markdown file
 
 **Knowledge base (website)**
-- ✅ Google Workspace sign-in (restricted to your organization's domain), bridged automatically into the extension
+- ✅ Email + password sign-in with invite links, bridged automatically into the extension
 - ✅ Dashboard of your own SOPs, filterable by category
 - ✅ Per-team pages: description, important links, team lead, member list, and that team's SOPs
 - ✅ Public "Browse" gallery of every SOP, no sign-in required
@@ -36,23 +37,23 @@ Signing in (via Google, restricted to a single Google Workspace domain) links th
 - ✅ `/codex <search terms>` — searches SOPs from any channel and returns an ephemeral list only you can see
 - ✅ `/codex share` (or `/codex share <search terms>`) — browse/share without knowing exact search terms, defaulting to the 8 most recent SOPs
 - ✅ **Share to channel** button posts the SOP publicly to the channel; **Open in CODEX** deep-links to the full SOP on the website
-- ✅ Slack identity is mapped to a CODEX account by Workspace email — no separate sign-in inside Slack
+- ✅ Slack identity is mapped to a CODEX account by email — no separate sign-in inside Slack
 
 ## Getting Started (for beta testers)
 
-1. **Confirm you have a Google account on the allowed Workspace domain.** Sign-in is restricted to that domain — a personal Gmail account will be rejected.
+1. **Get an account.** Ask an admin for an invite link (Settings → Team Members), open it, and set your password. If the site has open sign-up turned on, you can create an account from the sign-in page instead.
 2. **Install the extension:**
    - Download **`codex.crx`** from your CODEX site at `/extension/codex.crx`
    - Go to `chrome://extensions/`
    - Enable **Developer mode** (top-right toggle) — required to sideload a `.crx` that isn't from the Chrome Web Store
    - Drag the downloaded `codex.crx` file onto the `chrome://extensions/` page and confirm **Add extension** when prompted
    - The CODEX icon appears in your toolbar
-3. **Sign in on the website:** visit your CODEX site and sign in with Google. This automatically links your session to the extension — you don't sign in separately inside the extension itself.
+3. **Sign in on the website:** visit your CODEX site and sign in with your email and password. This automatically links your session to the extension — you don't sign in separately inside the extension itself.
 4. You're set up. The extension talks to the same hosted backend everyone else uses, so there's no local server to run and no config to edit.
 
 **Updates happen automatically.** The extension is built with `update_url` pointing at our hosted update manifest, so Chrome periodically checks it in the background and pulls new versions on its own — no manual re-download or reload needed. Chrome's check interval isn't instant (typically a few hours), so if you need a specific fix *right now*, you can force it: `chrome://extensions/` → enable Developer mode → **Update** button at the top of the page.
 
-> If your organization has CODEX force-installed via Google Admin Console instead, none of the above applies to you — it's already installed and stays updated automatically, with no Developer Mode banner at all.
+> If your organization force-installs CODEX through Chrome browser management instead, none of the above applies to you — it's already installed and stays updated automatically, with no Developer Mode banner at all.
 
 > Note: since this isn't published to the Chrome Web Store, Chrome will show a permanent "Developer mode extensions" banner and a broad site-access permission prompt on install. This is expected for a sideloaded extension and not a sign of anything being broken.
 
@@ -107,7 +108,7 @@ From your dashboard, click **EDIT** on any SOP you own. It reopens the same rich
 CODEX also ships as a Slack app (`/codex`), so teammates can search and share
 SOPs without leaving Slack — a `/giphy`-style flow on top of the same backend.
 It's a separate integration from the Chrome extension and website; a Slack
-user is linked to their CODEX account by matching Workspace email via
+user is linked to their CODEX account by matching email via
 Slack's `users.info`, not by a signed-in session.
 
 - `/codex <search terms>` searches `title`, `description`, `content`, and
@@ -148,7 +149,7 @@ itself at [`Formula/codex.rb`](Formula/codex.rb).
 ```
 extension/                         Backend (Railway)
 ├── manifest.json                  ├── server.js       (Express, routes, sessions)
-├── background.js  (service worker)├── auth.js          (Google OAuth, Workspace-restricted)
+├── background.js  (service worker)├── auth.js          (sessions, set-password links)
 ├── content.js      (click capture)├── db.js            (Postgres connection)
 ├── popup.html/js   (record UI)    ├── schema.sql       (idempotent migrations)
 ├── review.html                    ├── routes/sops.js   (SOP CRUD)
@@ -164,8 +165,9 @@ Website (public/)                  Admin tooling
 ├── sop.html          (single SOP view)
 ├── browse.html       (public gallery)
 ├── settings.html     (profile / teammates / invites)
-└── admin.html         (department + team page management)   scripts/import-google-users.js
-                                                                (one-off Workspace directory import)
+├── login.html         (sign in / create account / set password)
+└── admin.html         (department + team page management)   scripts/password-link.js
+                                                                (set-password / reset links)
 
 cli/                                 Formula/
 ├── bin/codex.js      (admin CLI - own package.json,           └── codex.rb   (Homebrew formula for the CLI,
@@ -186,16 +188,27 @@ Nothing about the deployment is hard-coded on the server — set these env vars 
 
 | Variable | Purpose |
 |---|---|
-| `BASE_URL` | Public URL of the site (e.g. `https://codex.example.com`). Used for the OAuth callback and as the allowed CORS origin. |
-| `WORKSPACE_DOMAIN` | **Required.** The Google Workspace domain allowed to sign in (e.g. `example.com`). The server refuses to start without it, so it can never fall back to letting personal Gmail accounts in. |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Google OAuth credentials. |
+| `BASE_URL` | Public URL of the site (e.g. `https://codex.example.com`). Used in invite/reset links and as the allowed CORS origin. |
+| `SESSION_SECRET` | Signs session cookies. Use a long random value (`openssl rand -hex 32`). |
 | `DATABASE_URL` | Postgres connection string. |
+| `ALLOW_SIGNUP` | `true` lets anyone who can reach the site create an account. Default: invite links only. |
+| `NODE_ENV` | `production` makes session cookies HTTPS-only. Use `development` when serving over plain `http://`. |
 
 The extension, Safari app, and Slack manifest ship with `codex.example.com` as a placeholder. Before building or installing them, replace it with your real domain in `extension/config.js`, `extension/manifest*.json`, `extension/content.js`, `extension/popup.*`, `extension/scale.js`, `slack-manifest.yml`, and `safari-extension/CODEX/Shared (App)/ViewController.swift`. Then re-sync the Safari copy (`safari-extension/CODEX/Shared (Extension)/Resources`), and set your own bundle ID in place of `com.example.codex` in Xcode.
 
+### Accounts and sign-in
+
+Sign-in is email + password. Passwords are hashed with scrypt (built into Node, see `lib/passwords.js`), failed attempts are rate-limited, and there's no email sending. People get in one of three ways:
+
+1. **The first account on a fresh install** can be created from `/login` and becomes `super_admin`.
+2. **Invite links.** Settings → Team Members → *Invite someone* gives you a one-time link to send them. It expires in 7 days and stops working once used. They open it, set a name and password, and they're in.
+3. **Open sign-up**, only if `ALLOW_SIGNUP=true`.
+
+**Forgot password / accounts from the Google sign-in era:** these accounts still exist with all their SOPs, but have no password. Run `node scripts/password-link.js someone@example.com` (or `./setup.sh link someone@example.com` on Docker) to print a set-password link. Using a link signs that account out everywhere else. Signed-in users can change their own password in Settings.
+
 ### How sign-in reaches the extension
 
-The extension has no sign-in UI of its own. Instead: you sign in on the website via Google OAuth (session cookie), the website requests a token via `/auth/extension-token`, then hands it to the extension with `chrome.runtime.sendMessage` (allowed via `externally_connectable` in `manifest.json`, scoped to the production domain). The extension stores that token and attaches it as a Bearer token on every API call from then on. Signing out on the website also tells the extension to forget it.
+The extension has no sign-in UI of its own. Instead: you sign in on the website (session cookie), the website requests a token via `/auth/extension-token`, then hands it to the extension with `chrome.runtime.sendMessage` (allowed via `externally_connectable` in `manifest.json`, scoped to the production domain). The extension stores that token and attaches it as a Bearer token on every API call from then on. Signing out on the website also tells the extension to forget it.
 
 ## Run a local demo with Docker
 
@@ -209,23 +222,21 @@ curl -fsSLO https://raw.githubusercontent.com/tayC1/SOPGenerator/main/deploy/set
 chmod +x setup.sh && ./setup.sh
 ```
 
-`setup.sh` asks a few questions (port, URL, Workspace domain, optional Google OAuth) and writes `.env` with a generated session secret and database password. It then downloads `docker-compose.yml`, pulls the image, starts CODEX and its own Postgres, and waits until the app reports healthy. The app container creates and migrates the database schema itself on every start (`scripts/init-db.js`), so there's no database setup to do.
+`setup.sh` asks a few questions (port, URL, whether to allow open sign-up) and writes `.env` with a generated session secret and database password. It then downloads `docker-compose.yml`, pulls the image, starts CODEX and its own Postgres, and waits until the app reports healthy. The app container creates and migrates the database schema itself on every start (`scripts/init-db.js`), so there's no database setup to do.
 
 | Command | What it does |
 |---|---|
 | `./setup.sh` | First run: install. After that: update to the newest image and restart (config + data kept). |
-| `./setup.sh admin you@example.com` | Make an account `super_admin` (sign in once first). |
+| `./setup.sh link you@example.com` | Print a one-time set-password link (resets, adding people, old Google-era accounts). |
+| `./setup.sh admin you@example.com` | Make an existing account `super_admin`. |
 | `./setup.sh logs` / `stop` | Follow app logs / stop everything (data kept). |
 | `./setup.sh reset` | Delete all data and `.env` and start over (asks for confirmation). |
 
 To change settings, edit `.env` and re-run `./setup.sh`. To roll back, set `CODEX_IMAGE=ghcr.io/tayc1/codex:sha-<commit>` in `.env`.
 
-**Signing in.** This uses real Google OAuth, so:
+**Signing in.** Open `<BASE_URL>/login`. On a fresh install it asks you to create the first account, which becomes the admin. Add people from Settings → Team Members, or with `./setup.sh link them@example.com`.
 
-- Create a Web OAuth client in Google Cloud Console and add `<BASE_URL>/auth/google/callback` as an authorized redirect URI.
-- Google only accepts **`http://localhost`** or an **HTTPS hostname** as a redirect URI. A bare LAN IP like `http://192.168.1.50:3000` won't work. To sign in from other machines, put CODEX behind HTTPS (e.g. a Cloudflare Tunnel or a reverse proxy) and use that URL as `BASE_URL`.
-- Only accounts on `WORKSPACE_DOMAIN` can sign in. Personal Gmail is rejected.
-- Without OAuth set up, the public pages (landing, Browse, public SOPs) still work.
+Plain `http://<server-ip>:3000` works fine, and `setup.sh` sets `NODE_ENV=development` for it so the session cookie sticks. Passwords cross the network unencrypted that way, though, so put CODEX behind HTTPS (e.g. a Cloudflare Tunnel) before using it anywhere but your own LAN. With an `https://` `BASE_URL`, `setup.sh` uses `production` mode.
 
 **Testing an unpublished build:** run `docker build -t codex:local .` from the repo root, set `CODEX_IMAGE=codex:local` in `.env`, and start it with `docker compose up -d`. Don't use `./setup.sh` for this, because it always pulls from the registry.
 
@@ -233,8 +244,12 @@ The Chrome extension isn't served by the demo (`/extension/codex.crx` returns 40
 
 ## Troubleshooting
 
-**Sign-in fails with "workspace_required"**
-- You need a Google account on the allowed Workspace domain — personal Gmail accounts are rejected by design.
+**"Email or password is incorrect" but you're sure it's right**
+- Your account may not have a password yet (invited, or created back when sign-in used Google). Ask an admin for a set-password link.
+- After 20 failed attempts in 15 minutes, sign-in is paused for that IP. Wait it out.
+
+**Signed in, but bounced back to the sign-in page**
+- Over plain `http://`, `NODE_ENV` must be `development`. `production` session cookies only work over HTTPS.
 
 **Extension shows "Please sign in" when trying to publish**
 - Sign in on the website first (see Getting Started) — the extension picks up the session automatically. If you were already signed in and it's still not picking it up, try reloading the extension at `chrome://extensions`.
@@ -253,7 +268,7 @@ The Chrome extension isn't served by the demo (`/extension/codex.crx` returns 40
 
 ## Security & privacy
 
-- Sign-in is restricted to a single, configured Google Workspace domain
+- Email + password sign-in: scrypt-hashed passwords, rate-limited attempts, invite-only by default, and one-time set-password links stored only as hashes
 - Recorded steps and screenshots are stored locally in `chrome.storage.local` until you publish — publishing sends them to the hosted backend under your account, where they're stored in Postgres and become visible per the SOP's team/category
 - The extension only ever captures tabs you're actively recording in, never in the background
 - You can clear an in-progress recording at any time from the popup

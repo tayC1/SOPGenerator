@@ -1,108 +1,64 @@
 const passport = require('passport');
-const { Strategy: GoogleStrategy } = require('passport-google-oauth20');
 const crypto = require('crypto');
 const db = require('./db');
+const { newSetupToken, SETUP_TOKEN_TTL_DAYS } = require('./lib/passwords');
 
-// Google Workspace domain allowed to sign in (e.g. "example.com"). Required:
-// with no domain set, the `hd` check below would compare against undefined and
-// let personal Gmail accounts (which have no `hd`) straight through.
-const WORKSPACE_DOMAIN = process.env.WORKSPACE_DOMAIN;
-if (!WORKSPACE_DOMAIN) {
-  throw new Error('WORKSPACE_DOMAIN env var is required (the Google Workspace domain allowed to sign in, e.g. "example.com").');
+// Sign-in is email + password (see the /auth/* routes in server.js). Passport
+// is still used, but only for its session plumbing: req.logIn() /
+// req.user / req.logout(). There's no strategy anymore.
+
+// Columns that must never reach the browser or the extension. /auth/me
+// spreads the whole user object into its response, so anything loaded into
+// req.user has to go through this first.
+const SECRET_COLUMNS = ['password_hash', 'setup_token_hash', 'setup_token_expires_at', 'google_id'];
+
+function withoutSecrets(user) {
+  if (!user) return user;
+  const clean = { ...user };
+  for (const col of SECRET_COLUMNS) delete clean[col];
+  return clean;
 }
 
 function generateToken() {
   return crypto.randomBytes(16).toString('hex');
 }
 
-passport.use(new GoogleStrategy(
-  {
-    clientID:     process.env.GOOGLE_CLIENT_ID,
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    callbackURL:  process.env.BASE_URL + '/auth/google/callback',
-  },
-  async (accessToken, refreshToken, profile, done) => {
-    try {
-      const email = profile.emails[0].value;
-      const name  = profile.displayName;
-      // Google only sets `hd` for Workspace accounts; personal Gmail accounts
-      // never have it, so this also rejects non-Workspace sign-ins outright.
-      const hd = profile._json?.hd;
+// Stores a fresh one-time "set your password" token for this user (replacing
+// any older one) and returns the link to hand them. Used for invites, for
+// accounts that predate passwords, and for admin resets.
+async function createSetupLink(userId, baseUrl) {
+  const { token, hash } = newSetupToken();
+  await db.query(
+    `UPDATE users SET setup_token_hash = $1, setup_token_expires_at = now() + ($2 || ' days')::interval
+     WHERE id = $3`,
+    [hash, String(SETUP_TOKEN_TTL_DAYS), userId]
+  );
+  return `${String(baseUrl).replace(/\/$/, '')}/login?setup=${token}`;
+}
 
-      if (hd !== WORKSPACE_DOMAIN) {
-        console.warn(`[auth] rejected sign-in from ${email} - hd="${hd}", expected "${WORKSPACE_DOMAIN}"`);
-        return done(null, false, { message: `Only ${WORKSPACE_DOMAIN} accounts may sign in.` });
-      }
-
-      console.log(`[auth] verified Workspace sign-in for ${email} (hd=${hd})`);
-
-      const existing = await db.query(
-        'SELECT * FROM users WHERE google_id = $1',
-        [profile.id]
-      );
-
-      if (existing.rows.length > 0) {
-        if (!existing.rows[0].is_active) {
-          console.warn(`[auth] rejected sign-in from deactivated account ${email}`);
-          return done(null, false, { message: 'This account has been deactivated.' });
-        }
-        // Backfill token for users who signed up before the column was added
-        if (!existing.rows[0].extension_token) {
-          console.log(`[auth] backfilling extension_token for existing user ${email}`);
-          const updated = await db.query(
-            'UPDATE users SET extension_token = $1 WHERE id = $2 RETURNING *',
-            [generateToken(), existing.rows[0].id]
-          );
-          return done(null, updated.rows[0]);
-        }
-        return done(null, existing.rows[0]);
-      }
-
-      // No account linked to this Google ID yet - but someone may have
-      // pre-provisioned this email via the Settings page's "Invite by
-      // email" flow (a placeholder row with no google_id). Claim that row
-      // instead of inserting a new one, or the unique email constraint
-      // would reject the insert below.
-      const placeholder = await db.query(
-        'SELECT * FROM users WHERE email = $1 AND google_id IS NULL',
-        [email]
-      );
-      if (placeholder.rows.length > 0) {
-        console.log(`[auth] claiming invited placeholder account for ${email}`);
-        const claimed = await db.query(
-          `UPDATE users SET google_id = $1, name = COALESCE(name, $2), extension_token = COALESCE(extension_token, $3)
-           WHERE id = $4
-           RETURNING *`,
-          [profile.id, name, generateToken(), placeholder.rows[0].id]
-        );
-        return done(null, claimed.rows[0]);
-      }
-
-      console.log(`[auth] creating new user record for ${email}`);
-      const created = await db.query(
-        `INSERT INTO users (email, name, google_id, extension_token)
-         VALUES ($1, $2, $3, $4)
-         RETURNING *`,
-        [email, name, profile.id, generateToken()]
-      );
-      return done(null, created.rows[0]);
-    } catch (err) {
-      console.error('[auth] error during Google verify callback:', err);
-      return done(err);
-    }
-  }
-));
+// Signs out every other session for this user (e.g. after a password change
+// or reset), so an old session on someone else's machine stops working.
+async function endOtherSessions(userId, keepSid = null) {
+  await db.query(
+    `DELETE FROM session WHERE (sess->'passport'->>'user') = $1 AND ($2::text IS NULL OR sid <> $2)`,
+    [String(userId), keepSid]
+  );
+}
 
 passport.serializeUser((user, done) => done(null, user.id));
 
 passport.deserializeUser(async (id, done) => {
   try {
     const result = await db.query('SELECT * FROM users WHERE id = $1', [id]);
-    done(null, result.rows[0] || null);
+    done(null, withoutSecrets(result.rows[0]) || null);
   } catch (err) {
     done(err);
   }
 });
 
 module.exports = passport;
-module.exports.WORKSPACE_DOMAIN = WORKSPACE_DOMAIN;
+module.exports.withoutSecrets = withoutSecrets;
+module.exports.generateToken = generateToken;
+module.exports.createSetupLink = createSetupLink;
+module.exports.endOtherSessions = endOtherSessions;
+module.exports.SETUP_TOKEN_TTL_DAYS = SETUP_TOKEN_TTL_DAYS;

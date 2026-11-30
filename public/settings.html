@@ -306,6 +306,29 @@
 
   .invite-form { display: none; gap: 8px; margin-top: 14px; }
   .invite-form.open { display: flex; }
+  .invite-link { display: flex; gap: 8px; margin-top: 8px; }
+  .invite-link[hidden] { display: none; }
+  .invite-link input {
+    flex: 1;
+    min-width: 0;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-size: 12.5px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  .invite-link button {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: #fff;
+    border-radius: 6px;
+    padding: 8px 14px;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .invite-link button:hover { border-color: rgba(255, 255, 255, 0.3); }
   .invite-form input {
     flex: 1;
     background: rgba(255, 255, 255, 0.06);
@@ -509,16 +532,38 @@
         </div>
 
         <div class="section">
+          <div class="section-heading">Password</div>
+          <div class="card">
+            <div class="field">
+              <label for="currentPassword">Current Password</label>
+              <input type="password" id="currentPassword" autocomplete="current-password">
+            </div>
+            <div class="field">
+              <label for="newPassword">New Password</label>
+              <input type="password" id="newPassword" autocomplete="new-password" placeholder="At least 8 characters">
+            </div>
+            <div class="form-footer">
+              <button class="btn-save" id="passwordBtn" type="button">Change Password</button>
+              <span class="save-state" id="passwordState"></span>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
           <div class="section-heading">Team Members</div>
           <div id="membersSection">
             <p class="empty-note">Loading…</p>
           </div>
-          <button class="btn-invite" id="inviteBtn" type="button">+ Invite by email</button>
+          <button class="btn-invite" id="inviteBtn" type="button">+ Invite someone</button>
           <div class="invite-form" id="inviteForm">
-            <input type="email" id="inviteEmail" placeholder="teammate@yourcompany.com">
-            <button type="button" id="inviteSubmit">Send</button>
+            <input type="email" id="inviteEmail" placeholder="teammate@example.com">
+            <button type="button" id="inviteSubmit">Get invite link</button>
           </div>
           <p class="save-state" id="inviteState" style="margin-top: 8px;"></p>
+          <div class="invite-link" id="inviteLinkBox" hidden>
+            <input type="text" id="inviteLink" readonly>
+            <button type="button" id="inviteCopy">Copy</button>
+          </div>
         </div>
 
         <div class="section">
@@ -542,6 +587,8 @@
         document.getElementById('inviteForm').classList.toggle('open');
       });
       document.getElementById('inviteSubmit').addEventListener('click', sendInvite);
+      document.getElementById('inviteCopy').addEventListener('click', copyInviteLink);
+      document.getElementById('passwordBtn').addEventListener('click', changePassword);
 
       loadTeamMembers(departments);
     }
@@ -613,6 +660,45 @@
       }
     }
 
+    async function copyInviteLink() {
+      const input = document.getElementById('inviteLink');
+      const btn = document.getElementById('inviteCopy');
+      try {
+        await navigator.clipboard.writeText(input.value);
+      } catch {
+        // Clipboard API needs HTTPS or localhost; fall back to selecting it.
+        input.select();
+        document.execCommand('copy');
+      }
+      btn.textContent = 'Copied';
+      setTimeout(() => { btn.textContent = 'Copy'; }, 1500);
+    }
+
+    async function changePassword() {
+      const stateEl = document.getElementById('passwordState');
+      const current = document.getElementById('currentPassword');
+      const next = document.getElementById('newPassword');
+      stateEl.textContent = 'Saving…';
+      stateEl.className = 'save-state';
+      try {
+        const res = await fetch('/auth/password', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ current_password: current.value, new_password: next.value }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not change password');
+        current.value = '';
+        next.value = '';
+        stateEl.textContent = 'Password changed. Other devices have been signed out.';
+        stateEl.className = 'save-state ok';
+      } catch (err) {
+        stateEl.textContent = err.message;
+        stateEl.className = 'save-state err';
+      }
+    }
+
     async function sendInvite() {
       const stateEl = document.getElementById('inviteState');
       const email = document.getElementById('inviteEmail').value.trim();
@@ -627,8 +713,18 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ email }),
         });
-        if (!res.ok) throw new Error((await res.json()).error || 'Invite failed');
-        stateEl.textContent = `${email} added — they'll get full access once they sign in with Google.`;
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Invite failed');
+        const linkBox = document.getElementById('inviteLinkBox');
+        if (data.link) {
+          // No email is sent: hand this link to them however you like.
+          stateEl.textContent = `${email} added. Send them this link to set their password (it works once and expires in 7 days):`;
+          document.getElementById('inviteLink').value = data.link;
+          linkBox.hidden = false;
+        } else {
+          stateEl.textContent = `${email} already has an account and has been added to your teams.`;
+          linkBox.hidden = true;
+        }
         stateEl.className = 'save-state ok';
         document.getElementById('inviteEmail').value = '';
         loadTeamMembers(currentUser.departments || []);
@@ -652,7 +748,7 @@
 
       if (!currentUser) {
         document.getElementById('userName').textContent = 'Sign In';
-        footer.href = '/auth/google';
+        footer.href = '/login';
         main.innerHTML = `
           <div class="denied">
             <p>You need to be signed in to view settings.</p>

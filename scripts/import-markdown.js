@@ -39,8 +39,8 @@
 // Ownership: sops.user_id is a required foreign key, so every imported
 // document needs an owner - pass an existing CODEX user's email with
 // --user. That person becomes able to edit/delete the imported docs
-// afterward (see routes/sops.js's PATCH/DELETE scoping). If they haven't
-// signed in yet, run scripts/import-google-users.js first.
+// afterward (see routes/sops.js's PATCH/DELETE scoping). If they don't
+// have an account yet, create one first with scripts/password-link.js.
 //
 // Images: a markdown image reference (![alt](src)) pointing at a local
 // file - root-relative like "/assets/x.png" (resolved against --dir), or
@@ -247,7 +247,7 @@ async function main() {
   const owner = FIX_IMAGES ? null : await (async () => {
     const userResult = await db.query('SELECT id, name FROM users WHERE email = $1', [USER_EMAIL]);
     if (userResult.rows.length === 0) {
-      throw new Error(`No CODEX user found with email ${USER_EMAIL} - they need to have signed in at least once (or run scripts/import-google-users.js first).`);
+      throw new Error(`No CODEX user found with email ${USER_EMAIL} - create the account first (node scripts/password-link.js <email>).`);
     }
     return userResult.rows[0];
   })();
