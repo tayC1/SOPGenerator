@@ -5,7 +5,7 @@
 //
 // Auth model: uses your own Google login (not a service account). The
 // first run pops your browser for a one-time consent to the read-only
-// Admin Directory scope; you must sign in with a kramer.pro account
+// Admin Directory scope; you must sign in with an account on WORKSPACE_DOMAIN
 // that has admin rights to read the directory (super admin, or a
 // custom role with the Users "Read" privilege). The resulting token is
 // cached locally so later runs don't prompt again.
@@ -20,7 +20,7 @@
 // already used for sign-in - no new credentials needed):
 //   GOOGLE_CLIENT_ID
 //   GOOGLE_CLIENT_SECRET
-//   WORKSPACE_DOMAIN                defaults to 'kramer.pro'
+//   WORKSPACE_DOMAIN                required, e.g. 'example.com'
 //
 // Usage:
 //   node scripts/import-google-users.js            # dry run, prints only
@@ -34,7 +34,11 @@ const { exec } = require('child_process');
 const { google } = require('googleapis');
 const db = require('../db');
 
-const WORKSPACE_DOMAIN = process.env.WORKSPACE_DOMAIN || 'kramer.pro';
+const WORKSPACE_DOMAIN = process.env.WORKSPACE_DOMAIN;
+if (!WORKSPACE_DOMAIN) {
+  console.error('WORKSPACE_DOMAIN env var is required (e.g. WORKSPACE_DOMAIN=example.com).');
+  process.exit(1);
+}
 const CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const CLIENT_SECRET = process.env.GOOGLE_CLIENT_SECRET;
 const REDIRECT_PORT = 8991;
@@ -121,7 +125,7 @@ async function authorize() {
   console.log('One-time authorization needed. Opening your browser to:');
   console.log(authUrl);
   console.log('');
-  console.log('Sign in with a kramer.pro admin account. If the browser did not open, paste the URL above into it.');
+  console.log(`Sign in with a ${WORKSPACE_DOMAIN} admin account. If the browser did not open, paste the URL above into it.`);
   console.log('');
 
   openInBrowser(authUrl);

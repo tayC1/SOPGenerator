@@ -35,7 +35,7 @@
     }
   },
   "externally_connectable": {
-    "matches": ["https://kpcodex-production.up.railway.app/*", "https://codex.kramer.pro/*"]
+    "matches": ["https://codex.example.com/*"]
   },
   "content_scripts": [
     {

@@ -3,7 +3,13 @@ const { Strategy: GoogleStrategy } = require('passport-google-oauth20');
 const crypto = require('crypto');
 const db = require('./db');
 
-const WORKSPACE_DOMAIN = process.env.WORKSPACE_DOMAIN || 'kramer.pro';
+// Google Workspace domain allowed to sign in (e.g. "example.com"). Required:
+// with no domain set, the `hd` check below would compare against undefined and
+// let personal Gmail accounts (which have no `hd`) straight through.
+const WORKSPACE_DOMAIN = process.env.WORKSPACE_DOMAIN;
+if (!WORKSPACE_DOMAIN) {
+  throw new Error('WORKSPACE_DOMAIN env var is required (the Google Workspace domain allowed to sign in, e.g. "example.com").');
+}
 
 function generateToken() {
   return crypto.randomBytes(16).toString('hex');

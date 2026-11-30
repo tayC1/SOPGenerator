@@ -13,8 +13,7 @@
 // extension through this listener - only messages whose event.origin is one
 // of CODEX's own web origins, carrying our own envelope marker, are relayed.
 const TRUSTED_BRIDGE_ORIGINS = [
-  'https://codex.kramer.pro',
-  'https://kpcodex-production.up.railway.app',
+  'https://codex.example.com',
   'http://localhost:3000',
   'http://127.0.0.1:3000',
 ];

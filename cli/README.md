@@ -31,6 +31,7 @@ not just the server) with:
 
 ```
 DATABASE_URL=postgres://...
+WORKSPACE_DOMAIN=example.com   # needed by `codex add-user`
 ```
 
 ## Installing

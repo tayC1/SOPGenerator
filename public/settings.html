@@ -9,20 +9,20 @@
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CODEX">
-<meta name="theme-color" content="#2d2b2e">
+<meta name="theme-color" content="#1c1d22">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script src="/onboarding.js"></script>
 <style>
   :root {
-    --bg: #2d2b2e;
+    --bg: #1c1d22;
     --sidebar-bg: rgba(0, 0, 0, 0.24);
     --border: rgba(255, 255, 255, 0.12);
     --text-dim: rgba(255, 255, 255, 0.55);
     --text-faint: rgba(255, 255, 255, 0.35);
-    --accent: #2e5266;
-    --tag: #e96d2d;
-    --card-bg: #cac8bc;
+    --accent: #4a5fc1;
+    --tag: #8b9cf7;
+    --card-bg: #d4d7de;
   }
 
   * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -498,7 +498,7 @@
             </div>
             <div class="field">
               <label>Slack Profile Link</label>
-              <input type="text" id="slackUrlInput" placeholder="e.g. kramer.slack.com/team/U0123ABC" value="${escapeHtml(currentUser.slack_url)}">
+              <input type="text" id="slackUrlInput" placeholder="e.g. yourteam.slack.com/team/U0123ABC" value="${escapeHtml(currentUser.slack_url)}">
             </div>
 
             <div class="form-footer">
@@ -515,7 +515,7 @@
           </div>
           <button class="btn-invite" id="inviteBtn" type="button">+ Invite by email</button>
           <div class="invite-form" id="inviteForm">
-            <input type="email" id="inviteEmail" placeholder="teammate@kramer.pro">
+            <input type="email" id="inviteEmail" placeholder="teammate@yourcompany.com">
             <button type="button" id="inviteSubmit">Send</button>
           </div>
           <p class="save-state" id="inviteState" style="margin-top: 8px;"></p>

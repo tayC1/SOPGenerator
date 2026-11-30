@@ -61,7 +61,7 @@ const CodexOnboarding = (() => {
       .codex-ob-card {
         position: relative;
         width: 100%; max-width: 440px;
-        background: #2d2b2e;
+        background: #1c1d22;
         border: 1px solid rgba(255, 255, 255, 0.12);
         border-radius: 14px;
         padding: 40px 32px 28px;
@@ -77,7 +77,7 @@ const CodexOnboarding = (() => {
         cursor: pointer;
       }
       .codex-ob-skip:hover { color: #ffffff; }
-      .codex-ob-icon { width: 52px; height: 52px; margin: 0 auto 18px; color: #e96d2d; }
+      .codex-ob-icon { width: 52px; height: 52px; margin: 0 auto 18px; color: #8b9cf7; }
       .codex-ob-icon svg { width: 100%; height: 100%; }
       .codex-ob-title { font-size: 20px; font-weight: 700; margin-bottom: 10px; }
       .codex-ob-body { font-size: 14px; line-height: 1.55; color: rgba(255, 255, 255, 0.65); margin-bottom: 18px; }
@@ -87,7 +87,7 @@ const CodexOnboarding = (() => {
       }
       .codex-ob-dots { display: flex; justify-content: center; gap: 6px; margin-bottom: 22px; }
       .codex-ob-dot { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.2); }
-      .codex-ob-dot.is-active { background: #e96d2d; width: 18px; }
+      .codex-ob-dot.is-active { background: #8b9cf7; width: 18px; }
       .codex-ob-actions { display: flex; justify-content: space-between; gap: 12px; }
       .codex-ob-btn {
         flex: 1; border-radius: 8px; padding: 10px 18px;
@@ -97,7 +97,7 @@ const CodexOnboarding = (() => {
       .codex-ob-btn-ghost { background: none; border: 1px solid rgba(255, 255, 255, 0.15); color: #ffffff; }
       .codex-ob-btn-ghost:hover { border-color: rgba(255, 255, 255, 0.3); }
       .codex-ob-btn-ghost:disabled { visibility: hidden; }
-      .codex-ob-btn-primary { background: #2e5266; color: #ffffff; }
+      .codex-ob-btn-primary { background: #4a5fc1; color: #ffffff; }
       .codex-ob-btn-primary:hover { opacity: 0.88; }
     `;
     document.head.appendChild(style);

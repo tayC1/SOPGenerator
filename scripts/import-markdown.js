@@ -53,9 +53,9 @@
 // unrecognized extension) is left as-is and reported as a warning.
 //
 // Usage:
-//   node scripts/import-markdown.js --dir ./legacy-docs --user you@kramer.pro
-//   node scripts/import-markdown.js --dir ./legacy-docs --user you@kramer.pro --apply
-//   node scripts/import-markdown.js --dir ./legacy-docs --user you@kramer.pro --category Finance --public --apply
+//   node scripts/import-markdown.js --dir ./legacy-docs --user you@example.com
+//   node scripts/import-markdown.js --dir ./legacy-docs --user you@example.com --apply
+//   node scripts/import-markdown.js --dir ./legacy-docs --user you@example.com --category Finance --public --apply
 //
 // --fix-images: re-scans --dir and, for any file whose (exact, unique)
 // title matches an existing doc_type='document' row, re-embeds its

@@ -1,6 +1,6 @@
 # CODEX Slack app
 
-Adds a `/codex` slash command so Kramer Pro employees can search SOPs and
+Adds a `/codex` slash command so your team can search SOPs and
 share them into a channel without leaving Slack — a `/giphy`-style flow on
 top of the existing CODEX backend. Does not touch the Chrome extension.
 
@@ -25,7 +25,7 @@ top of the existing CODEX backend. Does not touch the Chrome extension.
 
 Search is **workspace-wide**, not scoped by the requester's CODEX
 department/ownership the way `GET /sops` and `canRead()` are
-(`routes/sops.js`). Any `@kramer.pro` Slack user with a linked CODEX account
+(`routes/sops.js`). Any Slack user on your Workspace domain with a linked CODEX account
 can find any SOP via `/codex`, including ones marked private or scoped to a
 department they're not in. This was an explicit choice for v1 (see
 `lib/sopSearch.js`) — tighten it later by filtering results to the mapped
@@ -41,7 +41,7 @@ do.
 | --- | --- |
 | `SLACK_SIGNING_SECRET` | From the Slack app's **Basic Information** page. Used to verify `X-Slack-Signature` on both endpoints. |
 | `SLACK_BOT_TOKEN` | Bot token (`xoxb-...`) from **OAuth & Permissions**, after installing the app. Used to call `users.info`. |
-| `CODEX_BASE_URL` | Public base URL of this deployment (e.g. `https://codex.kramer.pro`), used to build deep links and the sign-in prompt. Falls back to the existing `BASE_URL` env var if unset. |
+| `CODEX_BASE_URL` | Public base URL of this deployment (e.g. `https://codex.example.com`), used to build deep links and the sign-in prompt. Falls back to the existing `BASE_URL` env var if unset. |
 
 Set these in Railway's environment variables for this service — same as the
 existing `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`/etc. Never commit them.
@@ -49,12 +49,11 @@ existing `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`/etc. Never commit them.
 ## Installing the Slack app
 
 1. Go to <https://api.slack.com/apps> → **Create New App** → **From an app manifest**.
-2. Pick the Kramer Pro workspace, paste in `slack-manifest.yml` from the repo root.
-3. If testing against something other than `codex.kramer.pro` (e.g. a
-   Railway preview or an ngrok tunnel), edit the two `url`/`request_url`
-   fields in the manifest before creating the app — or install it as-is and
-   change them under **Slash Commands** / **Interactivity & Shortcuts**
-   afterward.
+2. Pick your Slack workspace, paste in `slack-manifest.yml` from the repo root.
+3. Replace `codex.example.com` in the two `url`/`request_url` fields with
+   your deployment's URL (or a Railway preview / ngrok tunnel when testing)
+   before creating the app — or install it as-is and change them under
+   **Slash Commands** / **Interactivity & Shortcuts** afterward.
 4. **Install to Workspace** (under **OAuth & Permissions**) — this generates
    the bot token (`SLACK_BOT_TOKEN`).
 5. Copy the **Signing Secret** from **Basic Information** → `SLACK_SIGNING_SECRET`.

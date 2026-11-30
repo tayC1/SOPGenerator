@@ -1,3 +1,3 @@
 const CONFIG = {
-  API_URL: 'https://codex.kramer.pro'
+  API_URL: 'https://codex.example.com'
 };

@@ -24,7 +24,6 @@ const PORT = process.env.PORT || 3000;
 const EXTENSION_ORIGIN = 'chrome-extension://capicbafpiflgbopfcklobgdebodigmb';
 const WEB_ORIGINS = [
   process.env.BASE_URL,
-  'https://codex.kramer.pro',
 ].filter(Boolean);
 if (process.env.NODE_ENV !== 'production') {
   WEB_ORIGINS.push('http://localhost:3000', 'http://127.0.0.1:3000');

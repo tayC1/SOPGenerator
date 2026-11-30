@@ -16,7 +16,7 @@ import SafariServices
 typealias PlatformViewController = NSViewController
 #endif
 
-let extensionBundleIdentifier = "pro.kramer.codex.Extension"
+let extensionBundleIdentifier = "com.example.codex.Extension"
 
 class ViewController: PlatformViewController, WKNavigationDelegate, WKScriptMessageHandler {
 
@@ -33,7 +33,7 @@ class ViewController: PlatformViewController, WKNavigationDelegate, WKScriptMess
         // document/SOP flow (camera-capable file inputs) instead of the
         // marketing homepage. Scrolling needs to stay on for this page,
         // unlike the single-screen static Main.html this replaced.
-        self.webView.load(URLRequest(url: URL(string: "https://codex.kramer.pro/documents/new")!))
+        self.webView.load(URLRequest(url: URL(string: "https://codex.example.com/documents/new")!))
 #elseif os(macOS)
         self.webView.configuration.userContentController.add(self, name: "controller")
         self.webView.loadFileURL(Bundle.main.url(forResource: "Main", withExtension: "html")!, allowingReadAccessTo: Bundle.main.resourceURL!)

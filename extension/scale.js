@@ -7,12 +7,6 @@ document.addEventListener('DOMContentLoaded', function () {
   var headerDivRef = null;
   var exportLabelRef = null;
 
-  // ── GitHub Config ──────────────────────────────────────────────────
-  var GITHUB_TOKEN = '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';          // Personal Access Token (ghp_...)
-  var GITHUB_REPO  = 'tayC1/KPCodex';          // e.g. 'taylorchristesson/codex-sops'
-  var GITHUB_DIR   = 'sops';      // directory inside the repo (no leading slash)
-  // ──────────────────────────────────────────────────────────────────
-
   function showConfirm(message, onConfirm) {
     var overlay = document.createElement('div');
     overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.45);z-index:99999;display:flex;align-items:center;justify-content:center;';
@@ -131,7 +125,7 @@ document.addEventListener('DOMContentLoaded', function () {
       var baseStyle = 'width:100%;box-sizing:border-box;padding:8px 10px;border:1.5px solid rgba(210,210,210,1);border-radius:6px;font-size:13px;font-family:Inter,sans-serif;color:rgba(30,30,30,1);outline:none;';
       input.style.cssText = baseStyle + (type === 'textarea' ? 'resize:vertical;' : 'resize:none;');
       if (type === 'textarea') input.rows = 2;
-      input.addEventListener('focus', function () { input.style.borderColor = 'rgba(46,82,102,1)'; });
+      input.addEventListener('focus', function () { input.style.borderColor = 'rgba(74,95,193,1)'; });
       input.addEventListener('blur', function () { input.style.borderColor = 'rgba(210,210,210,1)'; });
       wrapper.appendChild(lbl);
       wrapper.appendChild(input);
@@ -157,7 +151,7 @@ document.addEventListener('DOMContentLoaded', function () {
         select.appendChild(opt);
       });
       if (selectedValue && options.indexOf(selectedValue) !== -1) select.value = selectedValue;
-      select.addEventListener('focus', function () { select.style.borderColor = 'rgba(46,82,102,1)'; });
+      select.addEventListener('focus', function () { select.style.borderColor = 'rgba(74,95,193,1)'; });
       select.addEventListener('blur', function () { select.style.borderColor = 'rgba(210,210,210,1)'; });
       wrapper.appendChild(lbl);
       wrapper.appendChild(select);
@@ -193,7 +187,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       var submitBtn = document.createElement('button');
       submitBtn.textContent = 'Export';
-      submitBtn.style.cssText = 'padding:8px 20px;border-radius:8px;border:none;background:rgba(46,82,102,1);color:#fff;font-size:14px;font-weight:600;font-family:Inter,sans-serif;cursor:pointer;';
+      submitBtn.style.cssText = 'padding:8px 20px;border-radius:8px;border:none;background:rgba(74,95,193,1);color:#fff;font-size:14px;font-weight:600;font-family:Inter,sans-serif;cursor:pointer;';
       submitBtn.addEventListener('click', function () {
         document.body.removeChild(overlay);
         var categoryValue = categoryField.input.value.trim();
@@ -249,7 +243,7 @@ document.addEventListener('DOMContentLoaded', function () {
     toast.textContent = message;
     toast.style.cssText = [
       'position:fixed', 'bottom:28px', 'right:28px',
-      'background:' + (isError ? 'rgba(200,60,60,1)' : 'rgba(46,82,102,1)'),
+      'background:' + (isError ? 'rgba(200,60,60,1)' : 'rgba(74,95,193,1)'),
       'color:#fff', 'padding:12px 20px', 'border-radius:8px',
       'font-family:Inter,sans-serif', 'font-size:14px', 'font-weight:600',
       'z-index:99999', 'box-shadow:0 4px 18px rgba(0,0,0,0.22)',
@@ -342,7 +336,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var el = document.createElement('div');
     el.style.cssText = [
       'position:fixed', 'bottom:28px', 'right:28px',
-      'background:rgba(46,82,102,1)', 'color:#fff',
+      'background:rgba(74,95,193,1)', 'color:#fff',
       'padding:14px 20px', 'border-radius:10px',
       'font-family:Inter,sans-serif', 'font-size:14px', 'font-weight:600',
       'z-index:99999', 'box-shadow:0 4px 18px rgba(0,0,0,0.22)',
@@ -356,7 +350,7 @@ document.addEventListener('DOMContentLoaded', function () {
     link.textContent = 'Sign in →';
     link.style.cssText = 'font-size:13px;font-weight:600;cursor:pointer;text-decoration:underline;opacity:0.9;';
     link.addEventListener('click', function () {
-      chrome.tabs.create({ url: 'https://codex.kramer.pro' });
+      chrome.tabs.create({ url: 'https://codex.example.com' });
       if (el.parentNode) el.remove();
     });
     el.appendChild(msg);
@@ -369,7 +363,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var el = document.createElement('div');
     el.style.cssText = [
       'position:fixed', 'bottom:28px', 'right:28px',
-      'background:rgba(46,82,102,1)', 'color:#fff',
+      'background:rgba(74,95,193,1)', 'color:#fff',
       'padding:14px 20px', 'border-radius:10px',
       'font-family:Inter,sans-serif', 'font-size:14px', 'font-weight:600',
       'z-index:99999', 'box-shadow:0 4px 18px rgba(0,0,0,0.22)',
@@ -384,7 +378,7 @@ document.addEventListener('DOMContentLoaded', function () {
     link.textContent = 'View in CODEX →';
     link.style.cssText = 'font-size:13px;font-weight:500;opacity:0.85;cursor:pointer;text-decoration:underline;';
     link.addEventListener('click', function () {
-      chrome.tabs.create({ url: 'https://codex.kramer.pro/dashboard' });
+      chrome.tabs.create({ url: 'https://codex.example.com/dashboard' });
       if (el.parentNode) el.remove();
     });
 
@@ -493,7 +487,7 @@ document.addEventListener('DOMContentLoaded', function () {
           var opt = document.createElement('div');
           opt.innerHTML = text;
           opt.style.cssText = 'padding:13px 18px;font-size:14px;font-weight:600;font-family:Inter,sans-serif;color:rgba(30,30,30,1);cursor:pointer;transition:background 0.1s;white-space:nowrap;';
-          opt.addEventListener('mouseenter', function () { opt.style.background = 'rgba(46,82,102,0.07)'; });
+          opt.addEventListener('mouseenter', function () { opt.style.background = 'rgba(74,95,193,0.07)'; });
           opt.addEventListener('mouseleave', function () { opt.style.background = ''; });
           opt.addEventListener('click', function (e) {
             e.stopPropagation();
@@ -649,14 +643,14 @@ document.addEventListener('DOMContentLoaded', function () {
     row.style.cssText = 'position:relative;height:24px;display:flex;align-items:center;justify-content:center;';
 
     var line = document.createElement('div');
-    line.style.cssText = 'position:absolute;left:0;right:0;height:1px;background:rgba(46,82,102,0.3);opacity:0;transition:opacity 0.15s;pointer-events:none;';
+    line.style.cssText = 'position:absolute;left:0;right:0;height:1px;background:rgba(74,95,193,0.3);opacity:0;transition:opacity 0.15s;pointer-events:none;';
     row.appendChild(line);
 
     var btnGroup = document.createElement('div');
     btnGroup.style.cssText = 'display:flex;align-items:center;gap:6px;opacity:0;transition:opacity 0.15s;position:relative;z-index:1;';
 
     var typeOptions = [
-      { key: 'text',    label: '+ Step',       bg: 'rgba(46,82,102,1)'   },
+      { key: 'text',    label: '+ Step',       bg: 'rgba(74,95,193,1)'   },
       { key: 'warning', label: '⚠ Warning', bg: 'rgba(245,158,11,1)' },
       { key: 'tip',     label: '💡 Tip',   bg: 'rgba(16,185,129,1)' },
       { key: 'flag',    label: '🚩 Flag',  bg: 'rgba(99,102,241,1)' }
@@ -735,9 +729,9 @@ document.addEventListener('DOMContentLoaded', function () {
       labelColor = 'rgba(79,70,229,1)';
     } else {
       cardBg = 'rgba(217,217,217,1)';
-      accentBg = 'rgba(46,82,102,1)';
+      accentBg = 'rgba(74,95,193,1)';
       var numStr = String(num);
-      badgeHTML = '<span style="color:rgba(202,200,188,1);font-size:' + (numStr.length > 1 ? '26px' : '36px') + ';font-family:Inter,sans-serif;line-height:1;">' + numStr + '</span>';
+      badgeHTML = '<span style="color:rgba(212,215,222,1);font-size:' + (numStr.length > 1 ? '26px' : '36px') + ';font-family:Inter,sans-serif;line-height:1;">' + numStr + '</span>';
       labelColor = null;
     }
 
@@ -879,7 +873,7 @@ document.addEventListener('DOMContentLoaded', function () {
             var pxY = step.clickY * img.offsetHeight;
             var marker = document.createElement('div');
             marker.style.cssText = 'position:absolute;left:' + pxX + 'px;top:' + pxY + 'px;transform:translate(-50%,-50%);pointer-events:none;';
-            marker.innerHTML = '<div style="width:32px;height:32px;border-radius:50%;border:3px solid #e04b2a;background:rgba(224,75,42,0.18);"></div>';
+            marker.innerHTML = '<div style="width:32px;height:32px;border-radius:50%;border:3px solid #6274e0;background:rgba(98,116,224,0.18);"></div>';
             screenshotWrap.appendChild(marker);
           });
         }
@@ -945,7 +939,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
     var saveBtn = document.createElement('button');
     saveBtn.textContent = 'Save changes';
-    saveBtn.style.cssText = 'padding:6px 18px;border-radius:7px;border:none;background:rgba(46,82,102,1);color:#fff;font-size:13px;font-weight:700;font-family:Inter,sans-serif;cursor:pointer;';
+    saveBtn.style.cssText = 'padding:6px 18px;border-radius:7px;border:none;background:rgba(74,95,193,1);color:#fff;font-size:13px;font-weight:700;font-family:Inter,sans-serif;cursor:pointer;';
 
     toolbar.appendChild(cancelBtn);
     toolbar.appendChild(saveBtn);
@@ -988,7 +982,7 @@ document.addEventListener('DOMContentLoaded', function () {
       var cw = parseFloat(canvas.style.width) || canvas.width;
       var ch = parseFloat(canvas.style.height) || canvas.height;
       var dot = document.createElement('div');
-      dot.style.cssText = 'position:absolute;left:' + (markerX * cw) + 'px;top:' + (markerY * ch) + 'px;transform:translate(-50%,-50%);width:32px;height:32px;border-radius:50%;border:3px solid #e04b2a;background:rgba(224,75,42,0.25);box-sizing:border-box;';
+      dot.style.cssText = 'position:absolute;left:' + (markerX * cw) + 'px;top:' + (markerY * ch) + 'px;transform:translate(-50%,-50%);width:32px;height:32px;border-radius:50%;border:3px solid #6274e0;background:rgba(98,116,224,0.25);box-sizing:border-box;';
       markerLayer.appendChild(dot);
     }
 
@@ -1208,7 +1202,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       var label = document.createElement('div');
       label.textContent = 'SOP TITLE';
-      label.style.cssText = 'font-family:Inter,sans-serif;font-size:10px;font-weight:700;letter-spacing:1.2px;color:rgba(46,82,102,0.6);margin-bottom:8px;text-transform:uppercase;';
+      label.style.cssText = 'font-family:Inter,sans-serif;font-size:10px;font-weight:700;letter-spacing:1.2px;color:rgba(74,95,193,0.6);margin-bottom:8px;text-transform:uppercase;';
 
       var titleTA = document.createElement('textarea');
       titleTA.value = title;
@@ -1225,7 +1219,7 @@ document.addEventListener('DOMContentLoaded', function () {
 
       var summLabel = document.createElement('div');
       summLabel.textContent = 'SUMMARY';
-      summLabel.style.cssText = 'font-family:Inter,sans-serif;font-size:10px;font-weight:700;letter-spacing:1.2px;color:rgba(46,82,102,0.6);margin-bottom:8px;text-transform:uppercase;';
+      summLabel.style.cssText = 'font-family:Inter,sans-serif;font-size:10px;font-weight:700;letter-spacing:1.2px;color:rgba(74,95,193,0.6);margin-bottom:8px;text-transform:uppercase;';
 
       var summaryTA = document.createElement('textarea');
       summaryTA.value = summary;
@@ -1236,7 +1230,7 @@ document.addEventListener('DOMContentLoaded', function () {
       var regenBtn = document.createElement('button');
       regenBtn.textContent = '↺ Regenerate';
       regenBtn.title = 'Re-derive title and summary from current steps';
-      regenBtn.style.cssText = 'display:inline-block;margin-top:14px;background:transparent;border:1px solid rgba(46,82,102,0.25);color:rgba(46,82,102,0.7);border-radius:6px;padding:4px 11px;font-size:11px;font-weight:600;font-family:Inter,sans-serif;cursor:pointer;letter-spacing:0.2px;';
+      regenBtn.style.cssText = 'display:inline-block;margin-top:14px;background:transparent;border:1px solid rgba(74,95,193,0.25);color:rgba(74,95,193,0.7);border-radius:6px;padding:4px 11px;font-size:11px;font-weight:600;font-family:Inter,sans-serif;cursor:pointer;letter-spacing:0.2px;';
       regenBtn.addEventListener('click', function () {
         titleTA.value   = deriveTitle();
         summaryTA.value = deriveSummary();

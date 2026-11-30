@@ -684,7 +684,7 @@
 					"-framework",
 					SafariServices,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = pro.kramer.codex.Extension;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.codex.Extension;
 				PRODUCT_NAME = "CODEX Extension";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -718,7 +718,7 @@
 					"-framework",
 					SafariServices,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = pro.kramer.codex.Extension;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.codex.Extension;
 				PRODUCT_NAME = "CODEX Extension";
 				SDKROOT = iphoneos;
 				SKIP_INSTALL = YES;
@@ -760,7 +760,7 @@
 					"-framework",
 					WebKit,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = pro.kramer.codex;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.codex;
 				PRODUCT_NAME = CODEX;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -801,7 +801,7 @@
 					"-framework",
 					WebKit,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = pro.kramer.codex;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.codex;
 				PRODUCT_NAME = CODEX;
 				SDKROOT = iphoneos;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
@@ -839,7 +839,7 @@
 					"-framework",
 					SafariServices,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = pro.kramer.codex.Extension;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.codex.Extension;
 				PRODUCT_NAME = "CODEX Extension";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -875,7 +875,7 @@
 					"-framework",
 					SafariServices,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = pro.kramer.codex.Extension;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.codex.Extension;
 				PRODUCT_NAME = "CODEX Extension";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
@@ -915,7 +915,7 @@
 					"-framework",
 					WebKit,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = pro.kramer.codex;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.codex;
 				PRODUCT_NAME = CODEX;
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = macosx;
@@ -956,7 +956,7 @@
 					"-framework",
 					WebKit,
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = pro.kramer.codex;
+				PRODUCT_BUNDLE_IDENTIFIER = com.example.codex;
 				PRODUCT_NAME = CODEX;
 				REGISTER_APP_GROUPS = YES;
 				SDKROOT = macosx;

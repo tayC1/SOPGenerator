@@ -7,7 +7,7 @@
 html {
   min-height: 100vh;
   overflow-x: hidden;
-  background-color: #2d2b2e;
+  background-color: #1c1d22;
 }
 
 body {
@@ -41,7 +41,7 @@ body::before {
 div[style*="rgba(255, 255, 255, 1.00)"] {
   background-color: transparent !important;
 }
-div[style*="rgba(45, 43, 46, 1.00)"] {
+div[style*="rgba(28, 29, 34, 1.00)"] {
   background-color: transparent !important;
 }
 
@@ -170,7 +170,7 @@ div[style*="rgba(45, 43, 46, 1.00)"] {
 
 .btn-signin {
   flex: 1;
-  background: #7a3f14;
+  background: #4a5fc1;
   color: #ffffff;
 }
 
