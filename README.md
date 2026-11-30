@@ -4,6 +4,7 @@
 >
 > - **Want the original look?** The [`legacy`](https://github.com/tayC1/SOPGenerator/tree/legacy) branch is frozen at the last pre-rebrand commit (`31f7d1c`) with the original UI, colors, and icons. It won't get new work.
 > - **Deploying `main`?** `WORKSPACE_DOMAIN` is now a **required** env var (the server won't start without it), and the extension, Safari app, and Slack manifest point at the placeholder `codex.example.com` until you swap in your real domain. See [Configuration](#configuration).
+> - **Just want to try it?** There's a Docker setup for a self-hosted demo. See [Run a local demo with Docker](#run-a-local-demo-with-docker).
 
 A full-featured Knowledge Base/SOP builder. CODEX has two halves that work together:
 
@@ -195,6 +196,34 @@ The extension, Safari app, and Slack manifest ship with `codex.example.com` as a
 ### How sign-in reaches the extension
 
 The extension has no sign-in UI of its own. Instead: you sign in on the website via Google OAuth (session cookie), the website requests a token via `/auth/extension-token`, then hands it to the extension with `chrome.runtime.sendMessage` (allowed via `externally_connectable` in `manifest.json`, scoped to the production domain). The extension stores that token and attaches it as a Bearer token on every API call from then on. Signing out on the website also tells the extension to forget it.
+
+## Run a local demo with Docker
+
+`docker-compose.yml` runs the web app plus its own Postgres. That's all you need for a demo on a home server or NAS.
+
+```bash
+cp .env.docker.example .env.docker   # fill in BASE_URL, WORKSPACE_DOMAIN, Google OAuth, SESSION_SECRET
+docker compose up -d --build
+docker compose logs -f app           # watch for "Server running on port 3000"
+```
+
+On every start, the app container runs `scripts/init-db.js`. On an empty database it builds the schema (`schema.sql` + migrations), and after that it only applies new migrations. Data lives in the `codex-db` volume. `docker compose down -v` wipes it.
+
+**Signing in.** This uses real Google OAuth, so:
+
+- Create a Web OAuth client in Google Cloud Console and add `<BASE_URL>/auth/google/callback` as an authorized redirect URI.
+- Google only accepts **`http://localhost`** or an **HTTPS hostname** as a redirect URI. A bare LAN IP like `http://192.168.1.50:3000` won't work. To sign in from other machines, put the app behind HTTPS (e.g. a Cloudflare Tunnel or a reverse proxy), set `BASE_URL` to that URL, and keep `NODE_ENV=production`.
+- Only accounts on `WORKSPACE_DOMAIN` can sign in. Personal Gmail is rejected.
+- Signing in over plain `http://localhost:3000` needs `NODE_ENV=development`, because production session cookies are HTTPS-only. The public pages (landing, Browse, public SOPs) work over plain HTTP from any machine, signed in or not.
+
+**Make yourself an admin** after your first sign-in:
+
+```bash
+docker compose exec db psql -U codex -d codex \
+  -c "UPDATE users SET role = 'super_admin' WHERE email = 'you@example.com';"
+```
+
+The Chrome extension isn't served by the demo (`/extension/codex.crx` returns 404). To record SOPs against it, point `extension/config.js` and the manifests at your `BASE_URL` and load the `extension/` folder unpacked.
 
 ## Troubleshooting
 

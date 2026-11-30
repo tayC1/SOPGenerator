@@ -1,0 +1,19 @@
+# Secrets / local config: never bake these into the image
+.env
+.env.*
+extension-key.pem
+google-admin-token.json
+
+# Rebuilt inside the image or not needed at runtime
+node_modules
+.git
+.DS_Store
+dist
+.extension-build
+safari-extension
+cli
+DBDUMP
+Formula
+docs
+Dockerfile
+docker-compose.yml

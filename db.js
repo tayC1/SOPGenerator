@@ -16,7 +16,10 @@ const { Pool } = require('pg');
 
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
+  // Hosted Postgres (Railway, Neon, etc.) requires SSL, but a local/Docker
+  // Postgres usually doesn't speak it at all and rejects the connection.
+  // DATABASE_SSL=false turns it off; anything else keeps the old behavior.
+  ssl: process.env.DATABASE_SSL === 'false' ? false : { rejectUnauthorized: false },
 });
 
 module.exports = {

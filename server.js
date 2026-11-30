@@ -125,6 +125,10 @@ app.use(session({
   store: new pgSession({
     pool,
     tableName: 'session',
+    // The session table isn't in schema.sql or migrations/, so a brand-new
+    // database (e.g. the Docker demo) would have no table and every sign-in
+    // would fail. No-op on databases that already have it.
+    createTableIfMissing: true,
   }),
   secret: process.env.SESSION_SECRET || 'dev-secret',
   resave: false,

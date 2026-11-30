@@ -5,3 +5,4 @@ google-admin-token.json
 .extension-build/
 dist/
 .DS_Store
+.env.docker
