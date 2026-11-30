@@ -16,4 +16,5 @@ DBDUMP
 Formula
 docs
 Dockerfile
-docker-compose.yml
+deploy
+.github

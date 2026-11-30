@@ -199,29 +199,35 @@ The extension has no sign-in UI of its own. Instead: you sign in on the website 
 
 ## Run a local demo with Docker
 
-`docker-compose.yml` runs the web app plus its own Postgres. That's all you need for a demo on a home server or NAS.
+Every push to `main` builds a Docker image and publishes it to `ghcr.io/tayc1/codex` (see `.github/workflows/docker-publish.yml`). It's built for both x86 and ARM. A server never needs the source code, just two files from `deploy/`.
+
+**Install** (any Linux box with Docker + the Compose plugin):
 
 ```bash
-cp .env.docker.example .env.docker   # fill in BASE_URL, WORKSPACE_DOMAIN, Google OAuth, SESSION_SECRET
-docker compose up -d --build
-docker compose logs -f app           # watch for "Server running on port 3000"
+mkdir ~/codex && cd ~/codex
+curl -fsSLO https://raw.githubusercontent.com/tayC1/SOPGenerator/main/deploy/setup.sh
+chmod +x setup.sh && ./setup.sh
 ```
 
-On every start, the app container runs `scripts/init-db.js`. On an empty database it builds the schema (`schema.sql` + migrations), and after that it only applies new migrations. Data lives in the `codex-db` volume. `docker compose down -v` wipes it.
+`setup.sh` asks a few questions (port, URL, Workspace domain, optional Google OAuth) and writes `.env` with a generated session secret and database password. It then downloads `docker-compose.yml`, pulls the image, starts CODEX and its own Postgres, and waits until the app reports healthy. The app container creates and migrates the database schema itself on every start (`scripts/init-db.js`), so there's no database setup to do.
+
+| Command | What it does |
+|---|---|
+| `./setup.sh` | First run: install. After that: update to the newest image and restart (config + data kept). |
+| `./setup.sh admin you@example.com` | Make an account `super_admin` (sign in once first). |
+| `./setup.sh logs` / `stop` | Follow app logs / stop everything (data kept). |
+| `./setup.sh reset` | Delete all data and `.env` and start over (asks for confirmation). |
+
+To change settings, edit `.env` and re-run `./setup.sh`. To roll back, set `CODEX_IMAGE=ghcr.io/tayc1/codex:sha-<commit>` in `.env`.
 
 **Signing in.** This uses real Google OAuth, so:
 
 - Create a Web OAuth client in Google Cloud Console and add `<BASE_URL>/auth/google/callback` as an authorized redirect URI.
-- Google only accepts **`http://localhost`** or an **HTTPS hostname** as a redirect URI. A bare LAN IP like `http://192.168.1.50:3000` won't work. To sign in from other machines, put the app behind HTTPS (e.g. a Cloudflare Tunnel or a reverse proxy), set `BASE_URL` to that URL, and keep `NODE_ENV=production`.
+- Google only accepts **`http://localhost`** or an **HTTPS hostname** as a redirect URI. A bare LAN IP like `http://192.168.1.50:3000` won't work. To sign in from other machines, put CODEX behind HTTPS (e.g. a Cloudflare Tunnel or a reverse proxy) and use that URL as `BASE_URL`.
 - Only accounts on `WORKSPACE_DOMAIN` can sign in. Personal Gmail is rejected.
-- Signing in over plain `http://localhost:3000` needs `NODE_ENV=development`, because production session cookies are HTTPS-only. The public pages (landing, Browse, public SOPs) work over plain HTTP from any machine, signed in or not.
+- Without OAuth set up, the public pages (landing, Browse, public SOPs) still work.
 
-**Make yourself an admin** after your first sign-in:
-
-```bash
-docker compose exec db psql -U codex -d codex \
-  -c "UPDATE users SET role = 'super_admin' WHERE email = 'you@example.com';"
-```
+**Testing an unpublished build:** run `docker build -t codex:local .` from the repo root, set `CODEX_IMAGE=codex:local` in `.env`, and start it with `docker compose up -d`. Don't use `./setup.sh` for this, because it always pulls from the registry.
 
 The Chrome extension isn't served by the demo (`/extension/codex.crx` returns 404). To record SOPs against it, point `extension/config.js` and the manifests at your `BASE_URL` and load the `extension/` folder unpacked.
 

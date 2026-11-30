@@ -1,0 +1,37 @@
+# CODEX for a self-hosted server: pulls the prebuilt image, no source code needed.
+# Don't edit this file. Settings live in .env (setup.sh writes it), and
+# setup.sh replaces this file with the latest version on every run.
+
+name: codex
+
+services:
+  app:
+    image: ${CODEX_IMAGE:-ghcr.io/tayc1/codex:latest}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    env_file: .env
+    environment:
+      DATABASE_URL: postgres://codex:${POSTGRES_PASSWORD:?run ./setup.sh first}@db:5432/codex
+      DATABASE_SSL: "false"
+    ports:
+      - "${CODEX_PORT:-3000}:3000"
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: codex
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run ./setup.sh first}
+      POSTGRES_DB: codex
+    volumes:
+      - codex-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U codex -d codex"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  codex-db:
