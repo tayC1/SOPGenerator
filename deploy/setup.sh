@@ -12,6 +12,8 @@
 #   ./setup.sh link EMAIL        print a one-time set-password link (password resets,
 #                                adding people, accounts from before passwords existed)
 #   ./setup.sh admin EMAIL       make an existing account super_admin
+#   ./setup.sh examples EMAIL    add one example of each document type, owned
+#                                by that account (in an "Examples" department)
 #   ./setup.sh logs              follow the app logs
 #   ./setup.sh stop              stop everything (data is kept)
 #   ./setup.sh reset             DELETE all data and config, start over
@@ -189,6 +191,12 @@ make_admin() {
   echo "$email is now a super_admin."
 }
 
+seed_examples() {
+  local email="${1:-}"
+  [[ -n "$email" ]] || die "Usage: ./setup.sh examples you@example.com"
+  compose exec -T app node scripts/seed-examples.js "$email"
+}
+
 reset_all() {
   bold "This deletes ALL CODEX data (every SOP, user, and setting) and .env."
   local confirm
@@ -203,9 +211,10 @@ case "${1:-up}" in
   up|install|update) up ;;
   link)              password_link "${2:-}" ;;
   admin)             make_admin "${2:-}" ;;
+  examples)          seed_examples "${2:-}" ;;
   logs)              compose logs -f app ;;
   stop)              compose down ;;
   reset)             reset_all ;;
-  -h|--help|help)    sed -n '2,21p' "$0" ;;
+  -h|--help|help)    sed -n '2,23p' "$0" ;;
   *)                 die "Unknown command '$1'. Try: ./setup.sh help" ;;
 esac

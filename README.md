@@ -227,6 +227,7 @@ chmod +x setup.sh && ./setup.sh
 | `./setup.sh` | First run: install. After that: update to the newest image and restart (config + data kept). |
 | `./setup.sh link you@example.com` | Print a one-time set-password link (resets, adding people, old Google-era accounts). |
 | `./setup.sh admin you@example.com` | Make an existing account `super_admin`. |
+| `./setup.sh examples you@example.com` | Add one example of each document type (recorded SOP, reference document, PDF import) to an "Examples" department, owned by that account. Safe to re-run. |
 | `./setup.sh logs` / `stop` | Follow app logs / stop everything (data kept). |
 | `./setup.sh reset` | Delete all data and `.env` and start over (asks for confirmation). |
 
