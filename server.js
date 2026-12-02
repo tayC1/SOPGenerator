@@ -47,10 +47,7 @@ app.use(helmet({
       // the site - CSP must allow that host or the browser drops the
       // redirected image request.
       imgSrc: ["'self'", 'data:', 'https://icons.duckduckgo.com'],
-      // feedback.html POSTs (mode: 'no-cors') to a public Google Form's
-      // formResponse endpoint - plain cross-origin form submission, not the
-      // Google Forms API, so no other CSP directives need to change for it.
-      connectSrc: ["'self'", 'https://docs.google.com'],
+      connectSrc: ["'self'"],
       objectSrc: ["'none'"],
       baseUri: ["'self'"],
       frameAncestors: ["'none'"],
@@ -467,10 +464,6 @@ app.get('/documents/new', (req, res) => {
 
 app.get('/team/:category', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'teamlanding.html'));
-});
-
-app.get('/feedback', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'feedback.html'));
 });
 
 // Self-hosted extension distribution: `npm run build` (wired into the

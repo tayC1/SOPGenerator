@@ -36,11 +36,6 @@ const CodexOnboarding = (() => {
       title: 'Pin your go-to SOPs',
       body: 'Save any SOP or document to your Saved list for one-click access whenever you need it again.',
     },
-    {
-      icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>',
-      title: 'Tell us what you think',
-      body: 'Drop a note on the Feedback page any time you spot a bug or have an idea.',
-    },
   ];
 
   let overlayEl = null;
