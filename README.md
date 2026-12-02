@@ -42,20 +42,17 @@ Signing in (email + password) links the two together: SOPs you record and publis
 ## Getting Started (for beta testers)
 
 1. **Get an account.** Ask an admin for an invite link (Settings → Team Members), open it, and set your password. If the site has open sign-up turned on, you can create an account from the sign-in page instead.
-2. **Install the extension:**
-   - Download **`codex.crx`** from your CODEX site at `/extension/codex.crx`
-   - Go to `chrome://extensions/`
-   - Enable **Developer mode** (top-right toggle) — required to sideload a `.crx` that isn't from the Chrome Web Store
-   - Drag the downloaded `codex.crx` file onto the `chrome://extensions/` page and confirm **Add extension** when prompted
-   - The CODEX icon appears in your toolbar
+2. **Install the extension.** Until it's on the Chrome Web Store, your admin hands out a zip built with `./pack.sh` (see [Packing the extension](#packing-the-extension-for-your-server)):
+   - Unzip it somewhere it can stay. Chrome loads the extension from that folder, so don't delete it.
+   - Go to `chrome://extensions/` and turn on **Developer mode** (top-right toggle)
+   - Click **Load unpacked** and pick the unzipped `codex` folder
+   - The CODEX icon appears in your toolbar (pin it from the puzzle-piece menu)
 3. **Sign in on the website:** visit your CODEX site and sign in with your email and password. This automatically links your session to the extension — you don't sign in separately inside the extension itself.
-4. You're set up. The extension talks to the same hosted backend everyone else uses, so there's no local server to run and no config to edit.
+4. You're set up.
 
-**Updates happen automatically.** The extension is built with `update_url` pointing at our hosted update manifest, so Chrome periodically checks it in the background and pulls new versions on its own — no manual re-download or reload needed. Chrome's check interval isn't instant (typically a few hours), so if you need a specific fix *right now*, you can force it: `chrome://extensions/` → enable Developer mode → **Update** button at the top of the page.
+**Updating:** when there's a new zip, replace the folder's contents with it, then click the reload icon on CODEX's card in `chrome://extensions/`.
 
-> If your organization force-installs CODEX through Chrome browser management instead, none of the above applies to you — it's already installed and stays updated automatically, with no Developer Mode banner at all.
-
-> Note: since this isn't published to the Chrome Web Store, Chrome will show a permanent "Developer mode extensions" banner and a broad site-access permission prompt on install. This is expected for a sideloaded extension and not a sign of anything being broken.
+> Chrome shows a "Developer mode extensions" notice for anything loaded this way. That's expected for an extension that isn't from the Web Store, not a sign something's broken.
 
 ## Beta
 
@@ -193,8 +190,9 @@ Nothing about the deployment is hard-coded on the server — set these env vars 
 | `DATABASE_URL` | Postgres connection string. |
 | `ALLOW_SIGNUP` | `true` lets anyone who can reach the site create an account. Default: invite links only. |
 | `NODE_ENV` | `production` makes session cookies HTTPS-only. Use `development` when serving over plain `http://`. |
+| `EXTENSION_IDS` | Comma-separated Chrome extension IDs allowed to call the API, in addition to the original Web Store ID. `./pack.sh` prints yours. |
 
-The extension, Safari app, and Slack manifest ship with `codex.example.com` as a placeholder. Before building or installing them, replace it with your real domain in `extension/config.js`, `extension/manifest*.json`, `extension/content.js`, `extension/popup.*`, `extension/scale.js`, `slack-manifest.yml`, and `safari-extension/CODEX/Shared (App)/ViewController.swift`. Then re-sync the Safari copy (`safari-extension/CODEX/Shared (Extension)/Resources`), and set your own bundle ID in place of `com.example.codex` in Xcode.
+The extension, Safari app, and Slack manifest ship with `codex.example.com` as a placeholder. For the Chrome extension, `./pack.sh` swaps it for your server's address in the packaged copy (below). For the others, replace it with your real domain in `extension/config.js`, `extension/manifest*.json`, `extension/content.js`, `extension/popup.*`, `extension/scale.js`, `slack-manifest.yml`, and `safari-extension/CODEX/Shared (App)/ViewController.swift`. Then re-sync the Safari copy (`safari-extension/CODEX/Shared (Extension)/Resources`), and set your own bundle ID in place of `com.example.codex` in Xcode.
 
 ### Accounts and sign-in
 
@@ -240,7 +238,22 @@ Plain `http://<server-ip>:3000` works fine, and `setup.sh` sets `NODE_ENV=develo
 
 **Testing an unpublished build:** run `docker build -t codex:local .` from the repo root, set `CODEX_IMAGE=codex:local` in `.env`, and start it with `docker compose up -d`. Don't use `./setup.sh` for this, because it always pulls from the registry.
 
-The Chrome extension isn't served by the demo (`/extension/codex.crx` returns 404). To record SOPs against it, point `extension/config.js` and the manifests at your `BASE_URL` and load the `extension/` folder unpacked.
+The Chrome extension isn't served by the demo (`/extension/codex.crx` returns 404). Build one for it with `./pack.sh` on your own machine (next section).
+
+### Packing the extension for your server
+
+```bash
+./pack.sh https://codex.yourdomain.com     # or http://<server-ip>:8101 for LAN testing
+```
+
+Run from a checkout of this repo (needs Node). It copies `extension/`, points every `codex.example.com` reference at your address (the committed source isn't touched), and writes to `dist/`:
+
+- **`codex-<version>.zip`**: the one to hand out. Unzip → `chrome://extensions` → Developer mode → **Load unpacked**. Works on every OS.
+- **`codex.crx`**: the signed package. Chrome on Windows and macOS won't install a `.crx` from outside the Web Store unless the machine is managed by policy, so most people can't use this one. It's fine on Linux, or for force-installing through Chrome management.
+
+The first run creates `extension-key.pem` (gitignored). That key decides the extension ID, so **back it up**: a different key means a different ID, and every copy you've handed out would need reinstalling. The script prints the ID. Add it to the server's `.env` as `EXTENSION_IDS=<id>` and re-run `./setup.sh` there, or the server will reject the extension's requests.
+
+To ship an update, bump `version` in `extension/manifest.json` and run `./pack.sh` again. The ID stays the same as long as the key does.
 
 ## Troubleshooting
 

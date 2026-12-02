@@ -107,6 +107,10 @@ SESSION_SECRET=$(random_hex)
 # Changing it afterwards breaks the app's DB connection, so leave it alone.
 POSTGRES_PASSWORD=$(random_hex)
 
+# --- Optional: Chrome extension ---
+# The ID ./pack.sh prints when you build the extension for this server.
+# EXTENSION_IDS=
+
 # --- Optional: Slack /codex command ---
 # SLACK_BOT_TOKEN=
 # SLACK_SIGNING_SECRET=

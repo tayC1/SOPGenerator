@@ -20,17 +20,45 @@
 // Output: dist/codex.crx, dist/updates.xml (both gitignored, regenerated
 // fresh on every build).
 //
+// Optional: EXTENSION_SERVER_URL=https://your.server (what ./pack.sh sets)
+// builds a copy pointed at your own server instead of the placeholder
+// https://codex.example.com baked into the source, and also writes
+// dist/codex-<version>.zip for Chrome's "Load unpacked". The zip's manifest
+// carries the signing key's public half, so it gets the same extension ID
+// as the .crx. Without it, output is exactly as before.
+//
 // Usage: node scripts/pack-extension.js
 
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
+const archiver = require('archiver');
 const ChromeExtension = require('crx');
 
 const ROOT = path.join(__dirname, '..');
 const EXTENSION_DIR = path.join(ROOT, 'extension');
 const STAGING_DIR = path.join(ROOT, '.extension-build');
 const DIST_DIR = path.join(ROOT, 'dist');
-const UPDATE_BASE_URL = process.env.CODEX_BASE_URL || process.env.BASE_URL || 'https://codex.example.com';
+const PLACEHOLDER_ORIGIN = 'https://codex.example.com';
+const SERVER_ORIGIN = process.env.EXTENSION_SERVER_URL ? toOrigin(process.env.EXTENSION_SERVER_URL) : null;
+const UPDATE_BASE_URL = SERVER_ORIGIN || process.env.CODEX_BASE_URL || process.env.BASE_URL || PLACEHOLDER_ORIGIN;
+
+// The source uses the bare origin everywhere (fetch base, sign-in links,
+// externally_connectable, the content script's trusted-origin list), so
+// only scheme://host[:port] is accepted - a path would break those.
+function toOrigin(raw) {
+  let url;
+  try {
+    url = new URL(String(raw).trim());
+  } catch {
+    throw new Error(`EXTENSION_SERVER_URL isn't a valid URL: ${raw}`);
+  }
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('EXTENSION_SERVER_URL must start with http:// or https://');
+  if (url.pathname !== '/' || url.search || url.hash) {
+    throw new Error(`EXTENSION_SERVER_URL must be just the site's address (like ${url.origin}), with no path`);
+  }
+  return url.origin;
+}
 
 // Exactly the files manifest.json actually references - not the backend,
 // not public/, not node_modules. review.js is dead code (nothing loads it
@@ -72,6 +100,47 @@ function stageExtensionFiles() {
     }
     fs.cpSync(src, path.join(STAGING_DIR, entry), { recursive: true });
   }
+
+  if (SERVER_ORIGIN) pointAtServer(STAGING_DIR);
+}
+
+// Rewrites every occurrence of the placeholder origin in the staged copy
+// (never in extension/ itself, so the committed source stays generic).
+function pointAtServer(dir) {
+  let replaced = 0;
+  for (const name of fs.readdirSync(dir)) {
+    const file = path.join(dir, name);
+    if (fs.statSync(file).isDirectory() || !/\.(js|html|json)$/.test(name)) continue;
+    const text = fs.readFileSync(file, 'utf8');
+    const count = text.split(PLACEHOLDER_ORIGIN).length - 1;
+    if (count === 0) continue;
+    fs.writeFileSync(file, text.split(PLACEHOLDER_ORIGIN).join(SERVER_ORIGIN));
+    replaced += count;
+  }
+  if (replaced === 0) throw new Error(`Didn't find ${PLACEHOLDER_ORIGIN} anywhere in the extension source; nothing to point at your server`);
+}
+
+// The manifest "key" field is the base64 DER public key. With it, "Load
+// unpacked" derives the same ID as the signed .crx instead of a random one,
+// so one EXTENSION_IDS entry on the server covers both install methods.
+async function writeUnpackedZip(privateKey, version) {
+  const manifestPath = path.join(STAGING_DIR, 'manifest.json');
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+  manifest.key = crypto.createPublicKey(privateKey).export({ type: 'spki', format: 'der' }).toString('base64');
+  fs.writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+
+  const zipName = `codex-${version}.zip`;
+  const output = fs.createWriteStream(path.join(DIST_DIR, zipName));
+  const archive = archiver('zip', { zlib: { level: 9 } });
+  const done = new Promise((resolve, reject) => {
+    output.on('close', resolve);
+    archive.on('error', reject);
+  });
+  archive.pipe(output);
+  archive.directory(STAGING_DIR, 'codex');
+  await archive.finalize();
+  await done;
+  return zipName;
 }
 
 async function main() {
@@ -92,12 +161,15 @@ async function main() {
   fs.mkdirSync(DIST_DIR, { recursive: true });
   fs.writeFileSync(path.join(DIST_DIR, 'codex.crx'), crxBuffer);
   fs.writeFileSync(path.join(DIST_DIR, 'updates.xml'), updateXml);
+  const zipName = SERVER_ORIGIN ? await writeUnpackedZip(privateKey, crx.manifest.version) : null;
 
   fs.rmSync(STAGING_DIR, { recursive: true, force: true });
 
   console.log(`Packed extension v${crx.manifest.version} (id: ${appId})`);
+  if (SERVER_ORIGIN) console.log(`  server: ${SERVER_ORIGIN}`);
   console.log(`  -> dist/codex.crx (${crxBuffer.length} bytes)`);
   console.log(`  -> dist/updates.xml`);
+  if (zipName) console.log(`  -> dist/${zipName}`);
 }
 
 main().catch((err) => {

@@ -21,9 +21,20 @@ const { handleInteraction } = require('./slack/interactions');
 const app = express();
 const PORT = process.env.PORT || 3000;
 
-// Chrome extension's fixed production ID (see dashboard.html's EXTENSION_ID)
-// - the only non-web origin allowed to call this API with credentials.
-const EXTENSION_ORIGIN = 'chrome-extension://capicbafpiflgbopfcklobgdebodigmb';
+// Chrome extension IDs allowed to call this API with credentials. The
+// built-in one is the original Web Store listing (see dashboard.html's
+// EXTENSION_IDS). A build you sign yourself (./pack.sh) has its own ID,
+// derived from your extension-key.pem: add it via EXTENSION_IDS
+// (comma-separated). Chrome IDs are always 32 letters a-p.
+const EXTENSION_ORIGINS = ['capicbafpiflgbopfcklobgdebodigmb', ...String(process.env.EXTENSION_IDS || '').split(',')]
+  .map((id) => id.trim())
+  .filter((id) => {
+    if (!id) return false;
+    if (/^[a-p]{32}$/.test(id)) return true;
+    console.warn(`[cors] ignoring EXTENSION_IDS entry "${id}": not a Chrome extension ID`);
+    return false;
+  })
+  .map((id) => `chrome-extension://${id}`);
 const WEB_ORIGINS = [
   process.env.BASE_URL,
 ].filter(Boolean);
@@ -63,7 +74,7 @@ app.use(cors({
   origin(origin, callback) {
     // No Origin header (curl, server-to-server, same-origin page fetches) - allow.
     if (!origin) return callback(null, true);
-    if (WEB_ORIGINS.includes(origin) || origin === EXTENSION_ORIGIN) return callback(null, true);
+    if (WEB_ORIGINS.includes(origin) || EXTENSION_ORIGINS.includes(origin)) return callback(null, true);
     // Safari Web Extensions run under safari-web-extension://<uuid>, where
     // the UUID is generated per install (unlike Chrome's key-derived,
     // fixed extension ID) - a single hardcoded origin can't cover every

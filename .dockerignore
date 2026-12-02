@@ -17,3 +17,4 @@ docs
 Dockerfile
 deploy
 .github
+pack.sh
