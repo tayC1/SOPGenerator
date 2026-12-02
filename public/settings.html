@@ -201,7 +201,6 @@
   .profile-header .avatar { width: 72px; height: 72px; font-size: 28px; font-weight: 700; }
 
   .profile-name { font-size: 22px; font-weight: 700; }
-  .profile-title { font-size: 14px; color: var(--tag); font-weight: 600; margin: 3px 0; }
   .profile-email { font-size: 13px; color: var(--text-dim); }
 
   .section { margin-bottom: 40px; }
@@ -405,12 +404,6 @@
           </span>
           Saved
         </a>
-        <a class="nav-item" href="/contacts">
-          <span class="icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-          </span>
-          Contacts
-        </a>
         <a class="nav-item" href="/feedback">
           <span class="icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
@@ -471,7 +464,6 @@
           <div class="avatar">${escapeHtml(initials(displayName(currentUser)))}</div>
           <div>
             <div class="profile-name">${escapeHtml(displayName(currentUser))}</div>
-            ${currentUser.title ? `<div class="profile-title">${escapeHtml(currentUser.title)}</div>` : ''}
             <div class="profile-email">${escapeHtml(currentUser.email)}</div>
           </div>
         </div>
@@ -504,24 +496,6 @@
                       ).join('')}
                 </select>
               </div>
-            </div>
-            <div class="field">
-              <label>Title</label>
-              <input type="text" id="titleInput" placeholder="e.g. Manager, Finance" value="${escapeHtml(currentUser.title)}">
-            </div>
-            <div class="field-row">
-              <div class="field">
-                <label>Phone</label>
-                <input type="tel" id="phoneInput" placeholder="e.g. (555) 123-4567" value="${escapeHtml(currentUser.phone)}">
-              </div>
-              <div class="field">
-                <label>Extension</label>
-                <input type="text" id="extensionInput" placeholder="e.g. 4521" value="${escapeHtml(currentUser.extension)}">
-              </div>
-            </div>
-            <div class="field">
-              <label>Slack Profile Link</label>
-              <input type="text" id="slackUrlInput" placeholder="e.g. yourteam.slack.com/team/U0123ABC" value="${escapeHtml(currentUser.slack_url)}">
             </div>
 
             <div class="form-footer">
@@ -606,11 +580,7 @@
             first_name: document.getElementById('firstName').value.trim(),
             last_name: document.getElementById('lastName').value.trim(),
             display_name: document.getElementById('displayNameInput').value.trim(),
-            title: document.getElementById('titleInput').value.trim(),
             default_category: document.getElementById('defaultCategory').value,
-            phone: document.getElementById('phoneInput').value.trim(),
-            extension: document.getElementById('extensionInput').value.trim(),
-            slack_url: document.getElementById('slackUrlInput').value.trim(),
           }),
         });
         if (!res.ok) throw new Error((await res.json()).error || 'Save failed');
@@ -618,7 +588,7 @@
         currentUser = { ...currentUser, ...updated };
         stateEl.textContent = 'Saved ✓';
         stateEl.className = 'save-state ok';
-        // Re-render so the header (name/title) reflects the change immediately.
+        // Re-render so the header (name) reflects the change immediately.
         renderPage();
       } catch (err) {
         stateEl.textContent = err.message;

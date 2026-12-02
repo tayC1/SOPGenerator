@@ -157,6 +157,7 @@ up() {
 
   Next steps:
   - Open ${base_url}/login and create your account. The first one becomes the admin.
+  - Create your departments in Admin Portal > Team Pages (there are none by default).
   - Add people from Settings > Team Members (gives you a link to send them),
     or: ./setup.sh link them@example.com
   - Forgot a password? ./setup.sh link you@example.com prints a reset link.

@@ -31,7 +31,7 @@ Signing in (email + password) links the two together: SOPs you record and publis
 - ✅ Public "Browse" gallery of every SOP, no sign-in required
 - ✅ A given SOP can be edited later (steps, screenshots, title, category) and re-saved in place
 - ✅ Settings page: edit your profile, set a default category, see your teammates, invite new people by email
-- ✅ Admin portal: assign users to (multiple) departments, edit each team's lead/description/links
+- ✅ Admin portal: create departments, assign users to (multiple) departments, edit each team's lead/description/links
 
 **Slack app**
 - ✅ `/codex <search terms>` — searches SOPs from any channel and returns an ephemeral list only you can see
@@ -101,7 +101,7 @@ From your dashboard, click **EDIT** on any SOP you own. It reopens the same rich
 - **Team pages** (`/team/<name>`) — a given team's description, links, lead, members, and SOPs
 - **Browse** — every published SOP, publicly viewable, no sign-in required
 - **Settings** — your profile, default category, teammates, and invites
-- **Admin Portal** (admins only) — assign departments to users, edit team descriptions/leads/links
+- **Admin Portal** (admins only) — create departments (super admins), assign them to users, edit team descriptions/leads/links. A fresh install starts with no departments.
 
 ## Slack app
 

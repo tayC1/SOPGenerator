@@ -70,14 +70,5 @@ CREATE TABLE IF NOT EXISTS departments (
 ALTER TABLE departments ADD COLUMN IF NOT EXISTS description TEXT;
 ALTER TABLE departments ADD COLUMN IF NOT EXISTS links JSONB NOT NULL DEFAULT '[]';
 
--- Seed the categories already used as filters in dashboard.html, so the
--- departments table has a row for every category SOPs can actually be
--- tagged with. `lead` stays NULL until someone is assigned.
-INSERT INTO departments (name) VALUES
-  ('Finance'),
-  ('HR'),
-  ('Internal Ops'),
-  ('Logistics/Purchasing'),
-  ('Live Events/Rentals'),
-  ('Integrations/Sales')
-ON CONFLICT (name) DO NOTHING;
+-- No departments are seeded: a super_admin creates them from the admin
+-- portal (or `codex add-category` from the CLI), so each install defines its own.

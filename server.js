@@ -469,10 +469,6 @@ app.get('/team/:category', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'teamlanding.html'));
 });
 
-app.get('/contacts', (req, res) => {
-  res.sendFile(path.join(__dirname, 'public', 'contacts.html'));
-});
-
 app.get('/feedback', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'feedback.html'));
 });
@@ -564,6 +560,35 @@ app.get('/departments', async (req, res) => {
   }
 });
 
+// Departments start empty on a fresh install; a super_admin creates them
+// from the admin portal. Only super_admin, because a department_admin's
+// scope is their own membership, so a brand-new department would be
+// outside it by definition.
+app.post('/departments', requireAdmin, async (req, res) => {
+  if (req.user.role !== 'super_admin') {
+    return res.status(403).json({ error: 'Only a super admin can create departments.' });
+  }
+  const name = String(req.body.name ?? '').trim().replace(/\s+/g, ' ');
+  if (!name) return res.status(400).json({ error: 'Give the department a name.' });
+  if (name.length > 80) return res.status(400).json({ error: 'Keep department names under 80 characters.' });
+  try {
+    // Case-insensitive check: SOP categories and memberships match on the
+    // exact name, so "finance" next to "Finance" would split one team in two.
+    const existing = await db.query('SELECT name FROM departments WHERE lower(name) = lower($1)', [name]);
+    if (existing.rows.length > 0) {
+      return res.status(409).json({ error: `"${existing.rows[0].name}" already exists.` });
+    }
+    const result = await db.query(
+      'INSERT INTO departments (name) VALUES ($1) RETURNING id, name, lead, description, links',
+      [name]
+    );
+    res.status(201).json(result.rows[0]);
+  } catch (err) {
+    console.error('[departments] failed to create department:', err.message);
+    res.status(500).json({ error: err.message });
+  }
+});
+
 app.patch('/departments/:id', requireAuth, async (req, res) => {
   try {
     const deptCheck = await db.query('SELECT name, lead, description FROM departments WHERE id = $1', [req.params.id]);
@@ -646,7 +671,7 @@ app.get('/admin/users', requireAdmin, async (req, res) => {
     const scope = req.user.role === 'department_admin' ? await departmentsForUser(req.user.id) : null;
     const result = scope
       ? await db.query(
-          `SELECT u.id, u.name, u.email, u.role, u.is_active, u.deactivated_at, u.display_name, u.title, u.phone, u.extension, u.slack_url,
+          `SELECT u.id, u.name, u.email, u.role, u.is_active, u.deactivated_at, u.display_name,
                   COALESCE(array_agg(ud.department_name) FILTER (WHERE ud.department_name IS NOT NULL), '{}') AS departments
            FROM users u
            JOIN user_departments ud_scope ON ud_scope.user_id = u.id AND ud_scope.department_name = ANY($1)
@@ -656,7 +681,7 @@ app.get('/admin/users', requireAdmin, async (req, res) => {
           [scope]
         )
       : await db.query(
-          `SELECT u.id, u.name, u.email, u.role, u.is_active, u.deactivated_at, u.display_name, u.title, u.phone, u.extension, u.slack_url,
+          `SELECT u.id, u.name, u.email, u.role, u.is_active, u.deactivated_at, u.display_name,
                   COALESCE(array_agg(ud.department_name) FILTER (WHERE ud.department_name IS NOT NULL), '{}') AS departments
            FROM users u
            LEFT JOIN user_departments ud ON ud.user_id = u.id
@@ -688,11 +713,11 @@ app.get('/users', requireAuth, async (req, res) => {
     // departments comes back as a real array per user (aggregated from the
     // join table) - a user can now be on more than one team. Deactivated
     // users are excluded everywhere this is used (sidebar teammates, the
-    // team page's member list, the contacts directory) - a removed
-    // employee shouldn't keep showing up as reachable.
+    // team page's member list) - a removed employee shouldn't keep showing
+    // up as reachable.
     const result = department
       ? await db.query(
-          `SELECT u.id, u.name, u.email, u.display_name, u.title, u.phone, u.extension, u.slack_url,
+          `SELECT u.id, u.name, u.email, u.display_name,
                   COALESCE(array_agg(ud2.department_name) FILTER (WHERE ud2.department_name IS NOT NULL), '{}') AS departments
            FROM users u
            JOIN user_departments ud ON ud.user_id = u.id AND ud.department_name = $1
@@ -703,7 +728,7 @@ app.get('/users', requireAuth, async (req, res) => {
           [department]
         )
       : await db.query(
-          `SELECT u.id, u.name, u.email, u.display_name, u.title, u.phone, u.extension, u.slack_url,
+          `SELECT u.id, u.name, u.email, u.display_name,
                   COALESCE(array_agg(ud.department_name) FILTER (WHERE ud.department_name IS NOT NULL), '{}') AS departments
            FROM users u
            LEFT JOIN user_departments ud ON ud.user_id = u.id
@@ -722,18 +747,12 @@ app.get('/users', requireAuth, async (req, res) => {
 // as the :id param and route self-service requests into the admin-only handler.
 app.patch('/users/me', requireAuth, async (req, res) => {
   try {
-    const { first_name, last_name, display_name, title, default_category, phone, extension } = req.body;
-    // A bare "myworkspace.slack.com/team/U0123" has no scheme, so a browser
-    // treats it as a path relative to whatever page it's clicked from
-    // instead of an external site - assume https:// unless a scheme is
-    // already present, same normalization used for department links.
-    const rawSlackUrl = String(req.body.slack_url ?? '').trim();
-    const slackUrl = rawSlackUrl && !/^[a-z][a-z0-9+.-]*:/i.test(rawSlackUrl) ? `https://${rawSlackUrl}` : rawSlackUrl;
+    const { first_name, last_name, display_name, default_category } = req.body;
     const result = await db.query(
-      `UPDATE users SET first_name = $1, last_name = $2, display_name = $3, title = $4, default_category = $5, phone = $6, slack_url = $7, extension = $8
-       WHERE id = $9
-       RETURNING id, name, email, first_name, last_name, display_name, title, default_category, phone, slack_url, extension`,
-      [first_name || null, last_name || null, display_name || null, title || null, default_category || null, phone || null, slackUrl || null, extension || null, req.user.id]
+      `UPDATE users SET first_name = $1, last_name = $2, display_name = $3, default_category = $4
+       WHERE id = $5
+       RETURNING id, name, email, first_name, last_name, display_name, default_category`,
+      [first_name || null, last_name || null, display_name || null, default_category || null, req.user.id]
     );
     res.json(result.rows[0]);
   } catch (err) {
@@ -795,13 +814,12 @@ app.post('/users/invite', requireAuth, async (req, res) => {
 });
 
 app.patch('/users/:id', requireAdmin, async (req, res) => {
-  // `departments` is only touched when the key is actually present in the
-  // body - the admin portal's per-field directory edits (title/phone/Slack
-  // link) PATCH this same route without a `departments` key, and treating a
-  // missing key the same as an empty array would silently wipe the user's
-  // team membership on every one of those saves.
-  const departmentsProvided = Array.isArray(req.body.departments);
-  const submitted = departmentsProvided ? req.body.departments : [];
+  // The admin portal's department checkboxes are the only thing that edits
+  // another user from here: the body is the user's full list of departments.
+  if (!Array.isArray(req.body.departments)) {
+    return res.status(400).json({ error: 'departments must be an array of department names' });
+  }
+  const submitted = req.body.departments;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -811,72 +829,41 @@ app.patch('/users/:id', requireAdmin, async (req, res) => {
       return res.status(404).json({ error: 'User not found' });
     }
 
-    let finalDepartments;
-    if (departmentsProvided) {
-      // A department_admin may only touch departments within their own scope
-      // - any other department this user already belongs to is left alone,
-      // rather than letting a wholesale replacement silently wipe membership
-      // the acting admin has no authority over.
-      finalDepartments = submitted;
-      if (req.user.role === 'department_admin') {
-        const scope = await departmentsForUser(req.user.id);
-        const outsideScope = submitted.filter((d) => !scope.includes(d));
-        if (outsideScope.length > 0) {
-          await client.query('ROLLBACK');
-          return res.status(403).json({ error: `Cannot assign departments outside your scope: ${outsideScope.join(', ')}` });
-        }
-        const currentResult = await client.query('SELECT department_name FROM user_departments WHERE user_id = $1', [req.params.id]);
-        const untouched = currentResult.rows.map((r) => r.department_name).filter((d) => !scope.includes(d));
-        finalDepartments = [...untouched, ...submitted];
+    // A department_admin may only touch departments within their own scope
+    // - any other department this user already belongs to is left alone,
+    // rather than letting a wholesale replacement silently wipe membership
+    // the acting admin has no authority over.
+    let finalDepartments = submitted;
+    if (req.user.role === 'department_admin') {
+      const scope = await departmentsForUser(req.user.id);
+      const outsideScope = submitted.filter((d) => !scope.includes(d));
+      if (outsideScope.length > 0) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ error: `Cannot assign departments outside your scope: ${outsideScope.join(', ')}` });
       }
-
-      await client.query('DELETE FROM user_departments WHERE user_id = $1', [req.params.id]);
-      for (const name of finalDepartments) {
-        await client.query(
-          'INSERT INTO user_departments (user_id, department_name) VALUES ($1, $2) ON CONFLICT DO NOTHING',
-          [req.params.id, name]
-        );
-      }
-
-      // Scope-coupling: a department_admin whose last department was just
-      // removed can no longer be scoped over anything, so their admin status
-      // is revoked automatically instead of left dangling with an empty scope.
-      if (userCheck.rows[0].role === 'department_admin' && finalDepartments.length === 0) {
-        await client.query("UPDATE users SET role = 'member' WHERE id = $1", [req.params.id]);
-      }
+      const currentResult = await client.query('SELECT department_name FROM user_departments WHERE user_id = $1', [req.params.id]);
+      const untouched = currentResult.rows.map((r) => r.department_name).filter((d) => !scope.includes(d));
+      finalDepartments = [...untouched, ...submitted];
     }
 
-    // Directory fields (title/phone/Slack link/display name) are more
-    // sensitive than department tagging above, so editing them requires the
-    // acting department_admin to actually share a department with this user
-    // right now - not just submit departments within their own scope.
-    const directoryFields = ['display_name', 'title', 'phone', 'extension', 'slack_url'].filter((f) => f in req.body);
-    if (directoryFields.length > 0) {
-      const targetDepartments = departmentsProvided ? finalDepartments : await departmentsForUser(req.params.id);
-      if (!(await isScopedOverDepartments(req.user, targetDepartments))) {
-        await client.query('ROLLBACK');
-        return res.status(403).json({ error: "You are not an admin over this user's department" });
-      }
-      const values = [];
-      const sets = directoryFields.map((field) => {
-        let value = String(req.body[field] ?? '').trim();
-        if (field === 'slack_url' && value && !/^[a-z][a-z0-9+.-]*:/i.test(value)) value = `https://${value}`;
-        values.push(value || null);
-        return `${field} = $${values.length}`;
-      });
-      values.push(req.params.id);
-      await client.query(`UPDATE users SET ${sets.join(', ')} WHERE id = $${values.length}`, values);
+    await client.query('DELETE FROM user_departments WHERE user_id = $1', [req.params.id]);
+    for (const name of finalDepartments) {
+      await client.query(
+        'INSERT INTO user_departments (user_id, department_name) VALUES ($1, $2) ON CONFLICT DO NOTHING',
+        [req.params.id, name]
+      );
+    }
+
+    // Scope-coupling: a department_admin whose last department was just
+    // removed can no longer be scoped over anything, so their admin status
+    // is revoked automatically instead of left dangling with an empty scope.
+    if (userCheck.rows[0].role === 'department_admin' && finalDepartments.length === 0) {
+      await client.query("UPDATE users SET role = 'member' WHERE id = $1", [req.params.id]);
     }
 
     await client.query('COMMIT');
-    const result = await db.query(
-      'SELECT id, name, email, role, display_name, title, phone, extension, slack_url FROM users WHERE id = $1',
-      [req.params.id]
-    );
-    res.json({
-      ...result.rows[0],
-      departments: departmentsProvided ? finalDepartments : await departmentsForUser(req.params.id),
-    });
+    const result = await db.query('SELECT id, name, email, role, display_name FROM users WHERE id = $1', [req.params.id]);
+    res.json({ ...result.rows[0], departments: finalDepartments });
   } catch (err) {
     await client.query('ROLLBACK');
     console.error('[users] failed to update user:', err.message);

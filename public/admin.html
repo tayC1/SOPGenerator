@@ -218,22 +218,6 @@
   tbody tr { border-top: 1px solid var(--border); }
   td .email { color: var(--text-dim); font-size: 12px; }
 
-  .dir-fields { display: flex; flex-direction: column; gap: 4px; min-width: 190px; }
-  .dir-phone-row { display: flex; gap: 4px; }
-  .dir-phone-row .dir-input[data-field="phone"] { flex: 2; }
-  .dir-phone-row .dir-input[data-field="extension"] { flex: 1; min-width: 0; }
-  .dir-input {
-    width: 100%;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid var(--border);
-    color: #fff;
-    border-radius: 6px;
-    padding: 6px 8px;
-    font-size: 12px;
-  }
-  .dir-input:focus { outline: 1.5px solid var(--accent); }
-  .dir-input:disabled { opacity: 0.5; cursor: not-allowed; }
-
   .dept-checkboxes { display: flex; flex-wrap: wrap; gap: 6px 14px; }
 
   .dept-checkbox {
@@ -388,6 +372,21 @@
 
   .dept-footer { display: flex; align-items: center; margin-top: 14px; }
 
+  .new-dept { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; max-width: 520px; }
+  .new-dept input {
+    flex: 1;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--border);
+    color: #fff;
+    border-radius: 6px;
+    padding: 9px 10px;
+    font-family: inherit;
+    font-size: 13px;
+  }
+  .new-dept input:focus { outline: 1.5px solid var(--accent); }
+  .new-dept .save-state { margin-left: 4px; }
+  .muted-note { color: var(--text-faint); font-size: 13px; }
+
   .btn-save {
     background: var(--accent);
     color: #fff;
@@ -453,12 +452,6 @@
           </span>
           Saved
         </a>
-        <a class="nav-item" href="/contacts">
-          <span class="icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M23 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>
-          </span>
-          Contacts
-        </a>
         <a class="nav-item" href="/feedback">
           <span class="icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
@@ -521,7 +514,7 @@
           <input type="checkbox" value="${escapeHtml(d.name)}"${userDepartments.includes(d.name) ? ' checked' : ''}${isDeactivated ? ' disabled' : ''}>
           ${escapeHtml(d.name)}
         </label>
-      `).join('');
+      `).join('') || '<span class="muted-note">No departments yet</span>';
 
       let adminCell;
       if (user.role === 'super_admin') {
@@ -549,30 +542,12 @@
         actionCell = `<button type="button" class="btn-remove" data-user-id="${user.id}">Remove</button>`;
       }
 
-      // A department_admin can only edit directory info (title/phone/Slack)
-      // for someone who currently shares a department with them - matches
-      // the server-side check in PATCH /users/:id.
-      const canEditDirectory = currentUser?.role === 'super_admin'
-        || (currentUser?.role === 'department_admin' && userDepartments.some((d) => (currentUser.departments || []).includes(d)));
-      const dirDisabled = isDeactivated || !canEditDirectory;
-
       return `
         <tr${isDeactivated ? ' class="deactivated-row"' : ''}>
           <td>${escapeHtml(user.name || 'Unknown')}<br><span class="email">${escapeHtml(user.email)}</span>${isDeactivated ? '<br><span class="badge-deactivated">Deactivated</span>' : ''}</td>
           <td>
             <div class="dept-checkboxes" data-user-id="${user.id}">${checkboxes}</div>
             <span class="save-state" id="save-state-${user.id}"></span>
-          </td>
-          <td>
-            <div class="dir-fields" data-user-id="${user.id}">
-              <input type="text" class="dir-input" data-field="title" placeholder="Title" value="${escapeHtml(user.title)}"${dirDisabled ? ' disabled' : ''}>
-              <div class="dir-phone-row">
-                <input type="text" class="dir-input" data-field="phone" placeholder="Phone" value="${escapeHtml(user.phone)}"${dirDisabled ? ' disabled' : ''}>
-                <input type="text" class="dir-input" data-field="extension" placeholder="Ext." value="${escapeHtml(user.extension)}"${dirDisabled ? ' disabled' : ''}>
-              </div>
-              <input type="text" class="dir-input" data-field="slack_url" placeholder="Slack profile link" value="${escapeHtml(user.slack_url)}"${dirDisabled ? ' disabled' : ''}>
-            </div>
-            <span class="save-state" id="dir-state-${user.id}"></span>
           </td>
           <td>${adminCell}</td>
           <td>
@@ -594,12 +569,6 @@
       tbody.querySelectorAll('.dept-checkboxes').forEach((container) => {
         container.querySelectorAll('input[type="checkbox"]').forEach((checkbox) => {
           checkbox.addEventListener('change', () => saveUserDepartments(container));
-        });
-      });
-
-      tbody.querySelectorAll('.dir-fields').forEach((container) => {
-        container.querySelectorAll('.dir-input').forEach((input) => {
-          input.addEventListener('blur', () => saveDirectoryField(input));
         });
       });
 
@@ -637,39 +606,6 @@
         // refresh the row so the Is Admin toggle reflects that.
         await loadUsers();
       } catch (err) {
-        stateEl.textContent = err.message;
-        stateEl.className = 'save-state err';
-      }
-    }
-
-    // Saves on blur (rather than a per-row Save button) since each cell
-    // holds three independent fields - only sends the one field that
-    // actually changed, so an admin without scope over every field can't
-    // accidentally be blocked from saving the ones they do have scope over.
-    async function saveDirectoryField(input) {
-      const container = input.closest('.dir-fields');
-      const userId = container.dataset.userId;
-      const field = input.dataset.field;
-      const previousValue = input.dataset.savedValue ?? input.defaultValue;
-      const value = input.value.trim();
-      if (value === previousValue) return;
-
-      const stateEl = document.getElementById(`dir-state-${userId}`);
-      stateEl.textContent = 'Saving…';
-      stateEl.className = 'save-state';
-      try {
-        const res = await fetch(`/users/${userId}`, {
-          method: 'PATCH',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ [field]: value }),
-        });
-        if (!res.ok) throw new Error((await res.json()).error || 'Save failed');
-        input.dataset.savedValue = value;
-        stateEl.textContent = 'Saved ✓';
-        stateEl.className = 'save-state ok';
-      } catch (err) {
-        input.value = previousValue;
         stateEl.textContent = err.message;
         stateEl.className = 'save-state err';
       }
@@ -796,6 +732,12 @@
 
     function renderDepartments() {
       const grid = document.getElementById('deptGrid');
+      if (departments.length === 0) {
+        grid.innerHTML = `<p class="muted-note">${currentUser?.role === 'super_admin'
+          ? 'No departments yet. Add one above to start grouping SOPs and people into teams.'
+          : 'No departments yet. A super admin can create them here.'}</p>`;
+        return;
+      }
       grid.innerHTML = departments.map(deptCardHtml).join('');
 
       grid.querySelectorAll('.dept-card').forEach((card) => {
@@ -941,13 +883,13 @@
 
       main.innerHTML = `
         <h1 class="page-title">Admin Portal</h1>
-        <p class="page-subtitle">Assign departments, edit the company directory, and manage team pages.</p>
+        <p class="page-subtitle">Assign people to departments and manage team pages.</p>
 
         <div class="section">
-          <div class="section-heading">Users &amp; Directory</div>
+          <div class="section-heading">Users</div>
           <div class="card table-scroll">
             <table>
-              <thead><tr><th>User</th><th>Department</th><th>Directory Info</th><th>Admin</th><th></th></tr></thead>
+              <thead><tr><th>User</th><th>Department</th><th>Admin</th><th></th></tr></thead>
               <tbody id="usersTbody"></tbody>
             </table>
           </div>
@@ -955,13 +897,52 @@
 
         <div class="section">
           <div class="section-heading">Team Pages</div>
+          ${user.role === 'super_admin' ? `
+            <form class="new-dept" id="newDeptForm">
+              <input type="text" id="newDeptName" placeholder="New department name" maxlength="80" aria-label="New department name">
+              <button type="submit" class="btn-save">Add department</button>
+              <span class="save-state" id="newDeptState"></span>
+            </form>` : ''}
           <div class="dept-grid" id="deptGrid"></div>
         </div>
       `;
 
+      document.getElementById('newDeptForm')?.addEventListener('submit', createDepartment);
       await loadDepartments();
       renderDepartments();
       await loadUsers();
+    }
+
+    async function createDepartment(e) {
+      e.preventDefault();
+      const input = document.getElementById('newDeptName');
+      const stateEl = document.getElementById('newDeptState');
+      const name = input.value.trim();
+      if (!name) { input.focus(); return; }
+
+      stateEl.textContent = 'Adding…';
+      stateEl.className = 'save-state';
+      try {
+        const res = await fetch('/departments', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ name }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(data.error || 'Could not add department');
+        departments = [...departments, data].sort((a, b) => a.name.localeCompare(b.name));
+        input.value = '';
+        stateEl.textContent = '';
+        renderDepartments();
+        // The users table's checkboxes and the sidebar list both come from
+        // the department list, so refresh them to include the new one.
+        await loadUsers();
+        loadSidebarCategories();
+      } catch (err) {
+        stateEl.textContent = err.message;
+        stateEl.className = 'save-state err';
+      }
     }
 
     async function loadSidebarCategories() {
