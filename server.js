@@ -449,6 +449,12 @@ app.get('/welcome', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'welcome.html'));
 });
 
+// "Coming soon" page every Install Extension button points to until the
+// extension is in the Chrome Web Store.
+app.get('/extension', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'extension.html'));
+});
+
 app.get('/admin', (req, res) => {
   res.sendFile(path.join(__dirname, 'public', 'admin.html'));
 });

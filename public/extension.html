@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Chrome extension: coming soon — CODEX</title>
+<link rel="icon" type="image/png" href="/icons/CODEX Favicon.png">
+<link rel="manifest" href="/site.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CODEX">
+<meta name="theme-color" content="#1c1d22">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* Same tokens and column as login.html, so it reads as part of the app. */
+  :root {
+    --bg: #1c1d22;
+    --border: rgba(255, 255, 255, 0.12);
+    --text-dim: rgba(255, 255, 255, 0.62);
+    --text-faint: rgba(255, 255, 255, 0.38);
+    --accent: #4a5fc1;
+    --tag: #8b9cf7;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: var(--bg); min-height: 100vh; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    color: #fff;
+    display: flex;
+    justify-content: center;
+    padding: 14vh 24px 64px;
+  }
+
+  main { width: 100%; max-width: 440px; }
+
+  .brand { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 40px; text-decoration: none; color: #fff; }
+  .brand img { width: 36px; height: 36px; border-radius: 8px; }
+  .brand span { font-size: 15px; font-weight: 600; letter-spacing: 0.08em; }
+
+  .eyebrow {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: var(--tag);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 10px;
+  }
+  h1 { font-size: 24px; font-weight: 600; line-height: 1.25; margin-bottom: 14px; }
+  .lede { font-size: 14.5px; color: var(--text-dim); line-height: 1.6; }
+
+  .now {
+    margin-top: 36px;
+    padding-top: 24px;
+    border-top: 1px solid var(--border);
+  }
+  h2 { font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+  .now > p { font-size: 13.5px; color: var(--text-dim); line-height: 1.55; margin-bottom: 18px; }
+
+  ol { list-style: none; counter-reset: step; }
+  ol li {
+    counter-increment: step;
+    position: relative;
+    padding-left: 30px;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: rgba(255, 255, 255, 0.85);
+  }
+  ol li + li { margin-top: 12px; }
+  ol li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 20px;
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--tag);
+    font-variant-numeric: tabular-nums;
+  }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12.5px;
+    background: rgba(255, 255, 255, 0.07);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1px 5px;
+  }
+  strong { font-weight: 600; color: #fff; }
+
+  .back {
+    display: inline-block;
+    margin-top: 36px;
+    font-size: 13px;
+    color: var(--tag);
+    text-decoration: none;
+  }
+  .back:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<main>
+  <a class="brand" href="/"><img src="/icons/codex-logo.svg" alt=""><span>CODEX</span></a>
+
+  <p class="eyebrow">Chrome extension</p>
+  <h1>Coming soon to the Chrome Web Store</h1>
+  <p class="lede">The CODEX extension records each click as you work through a task and turns it into an SOP, screenshots included. It isn't listed in the Web Store yet.</p>
+
+  <section class="now">
+    <h2>Want it before then?</h2>
+    <p>Ask your admin for the install file (a <code>.zip</code>), then:</p>
+    <ol>
+      <li>Unzip it somewhere it can stay. Chrome runs the extension from that folder, so don't delete it.</li>
+      <li>Type <code>chrome://extensions</code> in the address bar and turn on <strong>Developer mode</strong> (top right).</li>
+      <li>Click <strong>Load unpacked</strong> and pick the unzipped <code>codex</code> folder.</li>
+      <li>Sign in here. The extension picks up your session on its own.</li>
+    </ol>
+  </section>
+
+  <a class="back" id="back" href="/dashboard">&larr; Back to CODEX</a>
+</main>
+<script>
+  // Return to wherever they came from (settings, welcome, the tour) when
+  // that's this site; otherwise the dashboard default stands.
+  if (document.referrer && new URL(document.referrer).origin === location.origin) {
+    document.getElementById('back').href = document.referrer;
+  }
+</script>
+</body>
+</html>

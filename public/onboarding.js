@@ -12,7 +12,8 @@
 // sidebar "Get Started" link) re-opens the tour on demand, regardless of
 // whether it's already been seen.
 const CodexOnboarding = (() => {
-  const EXTENSION_URL = 'https://chromewebstore.google.com/detail/codex/capicbafpiflgbopfcklobgdebodigmb';
+  // Not in the Chrome Web Store yet; /extension explains how to get it.
+  const EXTENSION_URL = '/extension';
 
   const STEPS = [
     {
