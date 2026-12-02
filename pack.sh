@@ -36,6 +36,8 @@ if [[ -z "$server_url" && -t 0 ]]; then
 fi
 [[ -n "$server_url" ]] || die "Usage: ./pack.sh https://your-codex-server"
 server_url="${server_url%/}"
+# A bare domain means https://. The packer re-checks this and rejects paths.
+[[ "$server_url" == *://* ]] || server_url="https://$server_url"
 
 if [[ ! -d node_modules/crx || ! -d node_modules/archiver ]]; then
   bold "Installing build dependencies (npm ci)"
@@ -61,7 +63,7 @@ if [[ -z "${EXTENSION_SIGNING_KEY:-}" && ! -f extension-key.pem ]]; then
 fi
 
 bold "Packing the extension for $server_url"
-out="$(EXTENSION_SERVER_URL="$server_url" node scripts/pack-extension.js)" || die "Packing failed (see above)."
+out="$(EXTENSION_SERVER_URL="$server_url" node scripts/pack-extension.js 2>&1)" || die "${out#Extension packing failed: }"
 echo "$out"
 
 ext_id="$(sed -n 's/.*(id: \([a-p]\{32\}\)).*/\1/p' <<<"$out")"

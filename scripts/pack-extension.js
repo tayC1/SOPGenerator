@@ -40,22 +40,25 @@ const EXTENSION_DIR = path.join(ROOT, 'extension');
 const STAGING_DIR = path.join(ROOT, '.extension-build');
 const DIST_DIR = path.join(ROOT, 'dist');
 const PLACEHOLDER_ORIGIN = 'https://codex.example.com';
-const SERVER_ORIGIN = process.env.EXTENSION_SERVER_URL ? toOrigin(process.env.EXTENSION_SERVER_URL) : null;
-const UPDATE_BASE_URL = SERVER_ORIGIN || process.env.CODEX_BASE_URL || process.env.BASE_URL || PLACEHOLDER_ORIGIN;
+let SERVER_ORIGIN = null;
+let UPDATE_BASE_URL = process.env.CODEX_BASE_URL || process.env.BASE_URL || PLACEHOLDER_ORIGIN;
 
 // The source uses the bare origin everywhere (fetch base, sign-in links,
 // externally_connectable, the content script's trusted-origin list), so
-// only scheme://host[:port] is accepted - a path would break those.
+// only scheme://host[:port] is accepted - a path would break those. A bare
+// "codex.yourdomain.com" gets https:// assumed, same as link URLs elsewhere.
 function toOrigin(raw) {
+  let text = String(raw).trim();
+  if (!/^[a-z][a-z0-9+.-]*:\/\//i.test(text)) text = `https://${text}`;
   let url;
   try {
-    url = new URL(String(raw).trim());
+    url = new URL(text);
   } catch {
-    throw new Error(`EXTENSION_SERVER_URL isn't a valid URL: ${raw}`);
+    throw new Error(`"${raw}" isn't a valid server address`);
   }
-  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('EXTENSION_SERVER_URL must start with http:// or https://');
+  if (!['http:', 'https:'].includes(url.protocol)) throw new Error('The server address must start with http:// or https://');
   if (url.pathname !== '/' || url.search || url.hash) {
-    throw new Error(`EXTENSION_SERVER_URL must be just the site's address (like ${url.origin}), with no path`);
+    throw new Error(`Use just the site's address (like ${url.origin}), with no path`);
   }
   return url.origin;
 }
@@ -144,6 +147,10 @@ async function writeUnpackedZip(privateKey, version) {
 }
 
 async function main() {
+  if (process.env.EXTENSION_SERVER_URL) {
+    SERVER_ORIGIN = toOrigin(process.env.EXTENSION_SERVER_URL);
+    UPDATE_BASE_URL = SERVER_ORIGIN;
+  }
   const privateKey = loadPrivateKey();
 
   stageExtensionFiles();
